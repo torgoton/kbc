@@ -53,6 +53,13 @@ class User < ApplicationRecord
     games.playing.where(realtime: true).exists?
   end
 
+  REALTIME_TABLE_LIMIT = 3
+
+  # Unstarted real-time tables never expire, so cap how many one user can hold.
+  def realtime_table_limit_reached?
+    games.waiting.where(realtime: true).count >= REALTIME_TABLE_LIMIT
+  end
+
   def on_dashboard?
     Presence.online?(id, "dashboard")
   end

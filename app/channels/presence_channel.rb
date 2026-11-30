@@ -36,7 +36,7 @@ class PresenceChannel < ApplicationCable::Channel
     stamp_user
   end
 
-  # last_seen_at feeds the timed-game sweep; dashboard_seen_at the real-time table cleanup.
+  # last_seen_at feeds the timed-game sweep.
   def stamp_user
     column = @kind == "dashboard" ? :dashboard_seen_at : :last_seen_at
     current_user.update_column(column, Time.current)

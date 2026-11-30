@@ -15,8 +15,8 @@ class GamesController < ApplicationController
 
   def create
     @game = Game.new(create_game_params)
-    if @game.realtime? && Current.user.in_realtime_game?
-      @game.errors.add(:base, "You are already in a real-time game")
+    if @game.realtime? && (error = realtime_create_error)
+      @game.errors.add(:base, error)
       return render :new, status: :unprocessable_content
     end
     @game.add_player(Current.user)
@@ -256,6 +256,14 @@ class GamesController < ApplicationController
   end
 
   private
+
+  def realtime_create_error
+    if Current.user.in_realtime_game?
+      "You are already in a real-time game"
+    elsif Current.user.realtime_table_limit_reached?
+      "You already have #{User::REALTIME_TABLE_LIMIT} unstarted real-time tables"
+    end
+  end
 
   def log_table_opened
     game_player = @game.game_players.find_by(player: Current.user)

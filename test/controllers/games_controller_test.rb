@@ -1127,6 +1127,30 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     Presence.create!(user: user, kind: kind, connection_id: "#{id}-#{user.id}", last_ping_at: Time.current)
   end
 
+  test "Real Time option is enabled below the table limit" do
+    get new_game_url
+
+    assert_select "option[value=realtime]"
+    assert_select "option[value=realtime][disabled]", count: 0
+  end
+
+  test "Real Time option is disabled at the table limit" do
+    3.times { post games_url, params: { game: { speed: "realtime" } } }
+
+    get new_game_url
+
+    assert_select "option[value=realtime][disabled]"
+  end
+
+  test "a fourth unstarted Real Time table is refused" do
+    3.times { post games_url, params: { game: { speed: "realtime" } } }
+
+    assert_no_difference "Game.count" do
+      post games_url, params: { game: { speed: "realtime" } }
+    end
+    assert_response :unprocessable_content
+  end
+
   test "creating a Real Time table sets realtime and no clock" do
     post games_url, params: { game: { speed: "realtime" } }
 
