@@ -9,6 +9,22 @@ class RealtimeGameTest < ActiveSupport::TestCase
     Presence.create!(user: user, kind: "dashboard", connection_id: "d-#{user.id}", last_ping_at: Time.current)
   end
 
+  test "limit is reached at three unstarted real-time tables" do
+    2.times { table(users(:paula)) }
+    assert_not users(:paula).realtime_table_limit_reached?
+
+    table(users(:paula))
+    assert users(:paula).realtime_table_limit_reached?
+  end
+
+  test "started and non-real-time tables do not count toward the limit" do
+    2.times { table(users(:paula)) }
+    table(users(:paula), realtime: false)
+    start_realtime_game(users(:paula), users(:jules))
+
+    assert_not users(:paula).realtime_table_limit_reached?
+  end
+
   def start_realtime_game(a, b)
     Game.create!(state: "playing", realtime: true).tap { |g| g.add_player(a); g.add_player(b) }
   end
