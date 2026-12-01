@@ -6,6 +6,6 @@ class DashboardController < ApplicationController
     @realtime_games = Current.user.realtime_waiting_games
     @completed_games = Current.user.completed_games.includes(game_players: :player)
     @pinned_announcements = Announcement.pinned
-    @latest_unpinned = Announcement.unpinned.first
+    @latest_unpinned = Announcement.unpinned.first(10)
   end
 end

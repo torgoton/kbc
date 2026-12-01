@@ -10,15 +10,16 @@ class DashboardAnnouncementsTest < ApplicationSystemTestCase
     assert_selector "h1", text: "Dashboard"
   end
 
-  test "dashboard shows pinned announcements and the latest unpinned" do
+  test "dashboard shows pinned announcements and the 10 latest unpinned" do
     Announcement.create!(title: "PINNED-NEWS", body: "x", pinned: true)
-    Announcement.create!(title: "OLD-UNPINNED", body: "x", created_at: 2.days.ago)
-    Announcement.create!(title: "LATEST-UNPINNED", body: "x", created_at: 1.hour.ago)
+    Announcement.create!(title: "OLDEST-UNPINNED", body: "x", created_at: 3.days.ago)
+    10.times { |i| Announcement.create!(title: "RECENT-UNPINNED-#{i}", body: "x", created_at: (i + 1).hours.ago) }
 
     sign_in(email_address: "paula@example.com")
     assert_text "PINNED-NEWS"
-    assert_text "LATEST-UNPINNED"
-    assert_no_text "OLD-UNPINNED"
+    assert_text "RECENT-UNPINNED-0"
+    assert_text "RECENT-UNPINNED-9"
+    assert_no_text "OLDEST-UNPINNED"
     assert_link "All announcements"
   end
 end
