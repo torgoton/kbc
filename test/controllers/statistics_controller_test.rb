@@ -16,6 +16,14 @@ class StatisticsControllerTest < ActionDispatch::IntegrationTest
     assert_select "ul.hamburger-menu a[href=?]", statistics_path, text: "Statistics"
   end
 
+  # Gives each user enough rated games (on a throwaway table) to not be provisional.
+  def establish(*users)
+    filler = Game.create!(state: "waiting")
+    users.each do |user|
+      Rating::CONFIG[:provisional_games].times { GamePlayer.create!(game: filler, user_id: user.id, rating_after: user.rating) }
+    end
+  end
+
   test "top players table lists the top 5 by rating with win stats" do
     games(:completed_game).update!(state: "playing") # isolate from fixture history
     users(:chris).update!(rating: 1700)
@@ -25,6 +33,9 @@ class StatisticsControllerTest < ActionDispatch::IntegrationTest
       User.create!(handle: h, email_address: "#{h.downcase}@example.com", password: "password",
         approved: true, rating: 1500 - i * 10)
     end
+    establish(users(:chris), users(:paula), users(:jules), *extras)
+    User.create!(handle: "Zed", email_address: "zed@example.com", password: "password",
+      approved: true, rating: 1900) # provisional: no rated games, so omitted
 
     # Chris beats Paula in one completed game, then loses to her in another.
     [ [ 10, 6 ], [ 5, 9 ] ].each do |chris_score, paula_score|
