@@ -41,3 +41,17 @@
     margin-bottom: 0.5rem;
   }
 }
+
+#top-players table,
+#notable-games table {
+  margin: 0 auto;
+  border-collapse: collapse;
+}
+
+#top-players th,
+#top-players td,
+#notable-games th,
+#notable-games td {
+  border: 1px solid black;
+  padding: 0.25rem 0.75rem;
+}

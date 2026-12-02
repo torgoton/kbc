@@ -1,0 +1,49 @@
+<div class="dashboard-box">
+  <h1>Statistics</h1>
+
+  <div id="top-players" class="dashboard-section">
+    <h2>Top Players</h2>
+    <table>
+      <thead>
+        <tr><th>Player</th><th>Rating</th><th>Peak</th><th>Games</th><th>Win %</th><th>Wins</th><th>Avg Score</th><th>Form</th></tr>
+      </thead>
+      <tbody>
+        <% @top_players.each do |user| %>
+          <tr>
+            <td><%= user.handle %></td>
+            <td><%= user.rating %></td>
+            <td><%= user.peak_rating %></td>
+            <td><%= user.completed_games.count %></td>
+            <td><%= user.win_percentage %>%</td>
+            <td><%= user.games_won_count %></td>
+            <td><%= user.average_score || "—" %></td>
+            <td><%= user.recent_form %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+
+  <div id="notable-games" class="dashboard-section">
+    <h2>Notable Games</h2>
+    <table>
+      <thead>
+        <tr><th>Record</th><th>Value</th><th>Game</th></tr>
+      </thead>
+      <tbody>
+        <% GameRecordsHelper::LABELS.each do |key, label| %>
+          <% record = @records[key] %>
+          <tr>
+            <td><%= label %></td>
+            <% if record %>
+              <td><%= record_value(key, record[:value]) %></td>
+              <td><%= link_to "Game #{record[:game].id}: #{record[:game].player_handles}", game_path(record[:game]) %></td>
+            <% else %>
+              <td colspan="2">&mdash;</td>
+            <% end %>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</div>

@@ -37,6 +37,7 @@
             <% if Current.user.admin? %>
               <li><%= link_to "Admin", admin_path, data: { action: "click->menu#close" } %></li>
             <% end %>
+            <li><%= link_to "Statistics", statistics_path, data: { action: "click->menu#close" } %></li>
             <li><%= link_to "Credits", credits_path, data: { action: "click->menu#close" } %></li>
             <%= yield :menu_items %>
             <hr>

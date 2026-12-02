@@ -68,6 +68,31 @@ class User < ApplicationRecord
     games.completed.order(updated_at: :desc, id: :desc)
   end
 
+  def games_won_count
+    completed_games.includes(game_players: :player).count { |game| game.winners.any? { |gp| gp.user_id == id } }
+  end
+
+  def win_percentage
+    total = completed_games.count
+    total.zero? ? 0 : (100.0 * games_won_count / total).round
+  end
+
+  def peak_rating
+    [ rating, game_players.maximum(:rating_after) ].compact.max
+  end
+
+  # Mean own score over completed games, skipping ones I resigned.
+  def average_score
+    totals = game_players.where(resigned_at: nil).joins(:game).merge(Game.completed)
+      .filter_map { |gp| gp.game.scores&.dig(gp.order.to_s, "total") }
+    (totals.sum.to_f / totals.size).round(1) if totals.any?
+  end
+
+  # Results of my last games, newest first, e.g. "WWLWL".
+  def recent_form(count = 5)
+    completed_games.includes(:game_players).first(count).map { |game| game.winners.any? { |gp| gp.user_id == id } ? "W" : "L" }.join
+  end
+
   def rated_games_count
     game_players.where.not(rating_after: nil).count
   end
