@@ -111,6 +111,52 @@ class PlateausScenarioTest < ActiveSupport::TestCase
     assert_nil scenario.owner_at(near)
   end
 
+  test "a wagon placed next to mountains may move to one too" do
+    scenario = plateau_scenario
+    near, _, mountains = spots(scenario)
+    scenario.game_player(0).tap { |gp| gp.add_wagons!(1) }.save!
+    scenario.give_tile(0, "WagonTile", from: [ 0, 0 ])
+    scenario.activate_tile(:wagon)
+    scenario.move_meeple_step(to: near)
+    assert_match(/move to mountain or click again/, scenario.turn_state)
+
+    scenario.move_meeple_step(to: mountains.first)
+    assert_equal "wagon", scenario.meeple_at(mountains.first)
+    assert_nil scenario.owner_at(near)
+  end
+
+  test "a ship placed next to mountains may move to one too" do
+    scenario = plateau_scenario
+    water = scenario.empty_hexes("W", 400).find do |w|
+      scenario.neighbors(w).any? { |n| scenario.terrain_at(n) == "M" && scenario.owner_at(n).nil? }
+    end
+    skip "fixed boards have no water next to mountains" unless water
+    scenario.game_player(0).tap { |gp| gp.add_ships!(1) }.save!
+    scenario.give_tile(0, "LighthouseTile", from: [ 0, 0 ])
+    scenario.activate_tile(:lighthouse)
+    scenario.move_meeple_step(to: water)
+    assert_match(/move to mountain or click again/, scenario.turn_state)
+
+    mountain = scenario.buildable_cells.find { |c| scenario.terrain_at(c) == "M" }
+    scenario.move_meeple_step(to: mountain) # strange, but allowed: other tiles can land a ship too
+    assert_equal "ship", scenario.meeple_at(mountain)
+    assert_nil scenario.owner_at(water)
+  end
+
+  test "a City Hall is not offered the move" do
+    scenario = plateau_scenario
+    near, = spots(scenario)
+    scenario.place_settlement(0, at: near)
+    scenario.give_city_halls(0, 1)
+    scenario.give_tile(0, "CityHallTile", from: [ 0, 0 ])
+    scenario.activate_tile(:cityhall)
+    center = scenario.buildable_cells.find { |c| scenario.neighbors(c).any? { |n| scenario.terrain_at(n) == "M" } } || scenario.buildable_cells.first
+    scenario.place_city_hall(at: center)
+
+    assert scenario.city_hall_at?(center)
+    assert_no_match(/click again/, scenario.turn_state)
+  end
+
   # Board 21: Mountain Station (2,3) and Scout Cabin (4,3) both touch the mountain at (3,3). The flowers
   # at (2,4) touch only the Station, and the mountain at (3,4) touches neither location hex.
   def board_21_scenario(decree: { "name" => "plateaus" }, goals: [])

@@ -123,4 +123,16 @@ class VolcanoScenarioTest < ActiveSupport::TestCase
 
     assert_equal({ "type" => "volcano", "remaining" => 1 }, s.phase)
   end
+
+  test "removing a piece forfeits a tile whose location it was next to" do
+    s = scenario
+    place(s, 0, [ 1, 1 ])
+    s.give_tile(0, "FarmTile", from: s.neighbors([ 1, 1 ]).first)
+    s.finish_final_round
+    assert s.holds_tile?(0, klass: "FarmTile")
+
+    s.build_settlement(at: [ 1, 1 ])
+
+    assert_not s.holds_tile?(0, klass: "FarmTile")
+  end
 end
