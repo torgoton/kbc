@@ -130,4 +130,14 @@ class RoversScenarioTest < ActiveSupport::TestCase
 
     assert_equal 0, s.score_for("rovers", 0)
   end
+
+  test "a Canoe Bonus build counts: it is a tile action on your own turn" do
+    s = scenario
+    s.game_player(0).update!(tiles: [ { "klass" => "CanoeBonusTile", "used" => false, "from" => nil } ])
+    s.activate_tile(:canoebonus)
+
+    s.build_settlement(at: s.buildable_cells.first)
+
+    assert_equal 1, s.score_for("rovers", 0)
+  end
 end
