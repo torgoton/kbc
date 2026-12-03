@@ -68,9 +68,7 @@ class TurnEngine
         to: "[#{target[0]}, #{target[1]}]",
         message: "#{player.player.handle} moved the settlement from [#{from[0]}, #{from[1]}] to the mountain at [#{target[0]}, #{target[1]}]"
       )
-      apply_tile_forfeit(player)
-      apply_tile_pickup(player, *target)
-      check_mayors_goal(player, target.first) # the only goal checked again: Mayors counts the build and the move
+      after_piece_moved(player, *target) # Mayors is the only goal checked again: it counts the build and the move
     end
     pending = player.supply.delete("plateau")
     @reaction_done = pending["reaction_done"]
@@ -1020,6 +1018,11 @@ class TurnEngine
     )
     @game.board_contents_will_change!
     @game.board_contents.restore_piece(piece, row, col, game_player.order)
+    after_piece_placed(game_player, row, col, terrain)
+  end
+
+  # Goal scoring and tile pickup shared by every piece placement (settlement, warrior, wagon, ship).
+  def after_piece_placed(game_player, row, col, terrain = @game.board_contents.terrain_at(row, col))
     check_ambassadors_goal(game_player, row, col)
     check_shepherds_goal(game_player, row, col, terrain)
     check_rovers_goal(game_player, row, col)
@@ -1480,11 +1483,17 @@ class TurnEngine
       )
       @game.board_contents_will_change!
       @game.board_contents.move_settlement(current.row, current.col, destination.row, destination.col)
-      apply_tile_forfeit(game_player)
-      apply_tile_pickup(game_player, destination.row, destination.col)
       current = destination
+      after_piece_moved(game_player, current.row, current.col)
     end
-    check_mayors_goal(game_player, current.row)
+  end
+
+  # What every move of a piece already on the board triggers, at every step of a multi-hex move
+  # (a move is not a build: no build goals).
+  def after_piece_moved(game_player, row, col)
+    apply_tile_forfeit(game_player)
+    apply_tile_pickup(game_player, row, col)
+    check_mayors_goal(game_player, row)
   end
 
   # The shared mutation primitives a Sub-phase's #click calls to carry out its
@@ -1495,5 +1504,5 @@ class TurnEngine
   public :capture_undo_snapshot, :record_move, :advance_silo, :reset_to_mandatory, :apply_tile_forfeit,
          :lock_terrain!, :build_on_terrain, :apply_tile_pickup, :log_piece_movement_steps,
          :check_families_goal, :check_ambassadors_goal, :check_shepherds_goal, :check_rovers_goal,
-         :check_mayors_goal
+         :check_mayors_goal, :after_piece_placed, :after_piece_moved
 end

@@ -770,7 +770,6 @@ class TurnPhase::SettlementMovePhase < TurnPhase
     )
     game.board_contents_will_change!
     game.board_contents.move_settlement(*from_coord, row, col)
-    engine.check_mayors_goal(game.current_player, row)
     phase_result = transition(
       TurnPhase::Events::DestinationChosen.new,
       TurnPhase::Facts::DestinationChoice.new(
@@ -779,8 +778,7 @@ class TurnPhase::SettlementMovePhase < TurnPhase
     )
     game.turn_phase = phase_result.next_phase
     game.current_player.mark_tile_used!(tile_klass)
-    engine.apply_tile_forfeit(game.current_player)
-    engine.apply_tile_pickup(game.current_player, row, col)
+    engine.after_piece_moved(game.current_player, row, col)
     game.current_player.save
     game.save
   end
@@ -979,11 +977,7 @@ module TurnPhase::MeepleOrchestration
       return "Not available"  # handled by popup: remove_meeple
     else
       return "Not available" unless engine.legal_targets.include?([ row, col ])
-      case tile_obj.meeple_kind
-      when "ship"    then place_ship(row, col, game_player, tile_klass:, engine:)
-      when "wagon"   then place_wagon(row, col, game_player, tile_klass:, engine:)
-      when "warrior" then place_warrior(row, col, game_player, tile_klass:, engine:)
-      end
+      place_meeple(tile_obj.meeple_kind, row, col, game_player, tile_klass:, engine:)
     end
 
     unless movement_step && game.turn_phase.meeple_movement?
@@ -1073,23 +1067,23 @@ module TurnPhase::MeepleOrchestration
 
   private
 
-  def place_warrior(row, col, game_player, tile_klass:, engine:)
+  PLACE_MESSAGES = { "warrior" => "a warrior", "ship" => "their ship", "wagon" => "their wagon" }.freeze
+
+  def place_meeple(kind, row, col, game_player, tile_klass:, engine:)
     engine.record_move(
-      action: "place_warrior",
+      action: "place_#{kind}",
       deliberate: true,
       reversible: true,
       game_player: game_player,
       to: "[#{row}, #{col}]",
       payload: { "klass" => tile_klass },
-      message: "#{game_player.player.handle} placed a warrior at [#{row}, #{col}]"
+      message: "#{game_player.player.handle} placed #{PLACE_MESSAGES.fetch(kind)} at [#{row}, #{col}]"
     )
     game = engine.game
     game.board_contents_will_change!
-    game.board_contents.place_warrior(row, col, game_player.order)
-    game_player.decrement_warrior_supply!
-    engine.check_rovers_goal(game_player, row, col)
-    engine.check_mayors_goal(game_player, row)
-    engine.apply_tile_pickup(game_player, row, col)
+    game.board_contents.public_send("place_#{kind}", row, col, game_player.order)
+    game_player.public_send("decrement_#{kind}_supply!")
+    engine.after_piece_placed(game_player, row, col)
   end
 
   def remove_warrior(row, col, game_player, tile_klass:, engine:)
@@ -1107,25 +1101,6 @@ module TurnPhase::MeepleOrchestration
     game.board_contents.remove(row, col)
     game_player.increment_warrior_supply!
     engine.apply_tile_forfeit(game_player)
-  end
-
-  def place_ship(row, col, game_player, tile_klass:, engine:)
-    engine.record_move(
-      action: "place_ship",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      to: "[#{row}, #{col}]",
-      payload: { "klass" => tile_klass },
-      message: "#{game_player.player.handle} placed their ship at [#{row}, #{col}]"
-    )
-    game = engine.game
-    game.board_contents_will_change!
-    game.board_contents.place_ship(row, col, game_player.order)
-    game_player.decrement_ship_supply!
-    engine.check_rovers_goal(game_player, row, col)
-    engine.check_mayors_goal(game_player, row)
-    engine.apply_tile_pickup(game_player, row, col)
   end
 
   def remove_ship(row, col, game_player, tile_klass:, engine:)
@@ -1157,25 +1132,6 @@ module TurnPhase::MeepleOrchestration
       payload: { "klass" => tile_klass },
       message_piece: "ship"
     )
-  end
-
-  def place_wagon(row, col, game_player, tile_klass:, engine:)
-    engine.record_move(
-      action: "place_wagon",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      to: "[#{row}, #{col}]",
-      payload: { "klass" => tile_klass },
-      message: "#{game_player.player.handle} placed their wagon at [#{row}, #{col}]"
-    )
-    game = engine.game
-    game.board_contents_will_change!
-    game.board_contents.place_wagon(row, col, game_player.order)
-    game_player.decrement_wagon_supply!
-    engine.check_rovers_goal(game_player, row, col)
-    engine.check_mayors_goal(game_player, row)
-    engine.apply_tile_pickup(game_player, row, col)
   end
 
   def remove_wagon(row, col, game_player, tile_klass:, engine:)
@@ -1879,6 +1835,8 @@ class TurnPhase::VolcanoPhase < TurnPhase
     )
     game.board_contents_will_change!
     game.board_contents.remove(row, col)
+    engine.apply_tile_forfeit(game_player)
+    game_player.save
     game.turn_phase = self.class.new(remaining: remaining - 1)
     game.save
   end

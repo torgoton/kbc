@@ -50,4 +50,24 @@ class PaddockTileTest < ActiveSupport::TestCase
     assert_equal Game::MANDATORY_COUNT, scenario.mandatory_remaining
     assert_not_includes scenario.usable_tiles(0), "PaddockTile"
   end
+
+  test "jumps a ship onto land" do
+    scenario = nil
+    water = GameScenario.new.empty_hexes("W", 400).find do |w|
+      scenario = GameScenario.new
+      scenario.place_ship(0, at: w)
+      scenario.give_tile(0, "PaddockTile", from: [ 0, 0 ])
+      scenario.available_tile_actions(0).include?("PaddockTile")
+    end
+    raise "fixed board should offer a ship with a Paddock jump" unless water
+
+    scenario.activate_tile(:paddock)
+    scenario.select_settlement(at: water)
+    land = scenario.buildable_cells.first
+    scenario.move_step(to: land)
+
+    assert_equal "ship", scenario.meeple_at(land)
+    assert_includes Tiles::Tile::BUILDABLE_TERRAIN, scenario.terrain_at(land)
+    assert_nil scenario.owner_at(water)
+  end
 end
