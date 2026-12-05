@@ -47,7 +47,7 @@ module Tiles
       end
 
       def buildable_and_empty?(row, col, board_contents:)
-        board_contents.empty?(row, col) && BUILDABLE_TERRAIN.include?(board_contents.terrain_at(row, col))
+        board_contents.available_for_building?(row, col) && BUILDABLE_TERRAIN.include?(board_contents.terrain_at(row, col))
       end
     end
   end
