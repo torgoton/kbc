@@ -191,4 +191,23 @@ class CityHallTileTest < ActiveSupport::TestCase
     assert_raises(GameScenario::IllegalMove) { scenario.remove_settlement(at: CENTER) }
     assert scenario.city_hall_at?(CENTER)
   end
+
+  test "cannot place the City Hall between own settlement and an opponent's Warrior 4 hexes away" do
+    # Boards 13 (Barracks) and 14 (City Hall); the others are fixed filler.
+    scenario = GameScenario.new(boards: [ [ 13, 0 ], [ 14, 0 ], [ 0, 0 ], [ 1, 0 ] ])
+    settlement, center, warrior = [ 2, 4 ], [ 2, 6 ], [ 2, 8 ] # one row, 4 apart
+    scenario.place_settlement(0, at: settlement)
+    scenario.give_tile(0, "CityHallTile", from: [ 0, 0 ])
+    scenario.give_city_halls(0, 1)
+    scenario.activate_tile(:cityhall)
+    assert_includes scenario.buildable_cells, center # legal until the Warrior arrives
+    scenario.undo
+
+    scenario.place_warrior(1, at: warrior)
+    scenario.activate_tile(:cityhall)
+
+    assert_not_includes scenario.buildable_cells, center
+    assert_raises(GameScenario::IllegalMove) { scenario.place_city_hall(at: center) }
+    assert_not scenario.city_hall_at?(center)
+  end
 end
