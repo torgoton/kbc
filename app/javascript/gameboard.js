@@ -81,7 +81,7 @@ function initBoardZoom() {
   if (!viewport || !board) return;
 
   let scale = 1, tx = 0, ty = 0, minScale = 0.2;
-  const pad = 12, padTop = 4;
+  const pad = 12, padTop = 4, edge = 5; // edge: screen-px margin past the right/bottom of the map when panned
 
   function applyTransform() {
     board.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
@@ -102,13 +102,13 @@ function initBoardZoom() {
     const vpH = viewport.clientHeight;
     const mapW = board.offsetWidth * newScale;
     const scaledW = extentWidth() * newScale;
-    const scaledH = board.offsetHeight * newScale;
+    const scaledH = Math.max(board.offsetHeight, board.scrollHeight) * newScale; // scrollHeight includes hexes overflowing the board
     // A map narrower than its column is centred in it; wider, pan within map + Island.
     const clampedTx = mapW < main.clientWidth
       ? (main.clientWidth - mapW) / 2
-      : Math.min(0, Math.max(vpW - scaledW, newTx));
+      : Math.min(0, Math.max(Math.min(vpW - scaledW, main.clientWidth - mapW) - edge, newTx)); // map's right edge may reach main's right edge
     const clampedTy = scaledH >= vpH
-      ? Math.min(0, Math.max(vpH - scaledH, newTy))
+      ? Math.min(0, Math.max(vpH - scaledH - edge, newTy))
       : padTop;
     return [clampedTx, clampedTy];
   }
