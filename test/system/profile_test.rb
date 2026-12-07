@@ -53,6 +53,6 @@ class ProfileTest < ApplicationSystemTestCase
 
   # requestSubmit, as in sign_in: native clicks are flaky in this headless browser (#265).
   def save(section)
-    submit_form find("#{section} form")
+    submit_form first("#{section} form")
   end
 end

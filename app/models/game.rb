@@ -141,6 +141,12 @@ class Game < ApplicationRecord
 
   attr_accessor :board
 
+  # Every way the turn can pass ends in a current_player change. Remembered on save and sent on
+  # commit, because saved_change_to_* only describes the last save of a transaction.
+  after_save { @turn_passed = true if saved_change_to_current_player_id? }
+  after_commit :notify_turn
+  after_rollback { @turn_passed = false }
+
   after_find do |_game|
     update(state: "waiting") unless state
   end
@@ -148,6 +154,19 @@ class Game < ApplicationRecord
   def expansion?(name)
     options.fetch("expansions", []).include?(name)
   end
+
+  # Holds "your turn" while the block moves the turn around, then sends it once for the result.
+  def announce_turn_afterwards
+    @holding_turn_notice = true
+    yield
+    @holding_turn_notice = @turn_passed = false
+    Notifier.your_turn(self) if playing? && current_player
+  ensure
+    @holding_turn_notice = false
+  end
+
+  # No clock and no expectation that anyone is waiting right now.
+  def untimed? = speed.nil? && !realtime?
 
   # The player who opened the table: the first one seated.
   def opener
@@ -460,6 +479,7 @@ class Game < ApplicationRecord
       Rating.new(self).apply!
     end
     log_game_results
+    Notifier.game_ended(self)
     chat_messages.create!(body: "Game ended.")
     broadcast_game_update
     broadcast_end_game
@@ -745,6 +765,12 @@ class Game < ApplicationRecord
   end
 
   private
+
+  def notify_turn
+    return unless @turn_passed && !@holding_turn_notice
+    @turn_passed = false
+    Notifier.your_turn(self) if playing? && current_player
+  end
 
   def log_game_results
     ordered = game_players.order(:order).to_a

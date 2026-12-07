@@ -3,9 +3,32 @@ require "turbo/broadcastable/test_helper"
 
 class ProfilesControllerTest < ActionDispatch::IntegrationTest
   include Turbo::Broadcastable::TestHelper
+  include ActionMailer::TestHelper
+  include ActiveJob::TestHelper
 
   setup do
+    @vapid = ENV["VAPID_PUBLIC_KEY"]
+    ENV["VAPID_PUBLIC_KEY"] = "BPublicKey="
     post session_url, params: { email_address: "chris@example.com", password: "password" }
+  end
+
+  teardown { ENV["VAPID_PUBLIC_KEY"] = @vapid }
+
+  test "push boxes are wired to the browser, and disabled when the server has no keys" do
+    get profile_url
+    assert_select "[data-controller=push][data-push-key-value=BPublicKey]"
+    ENV["VAPID_PUBLIC_KEY"] = nil
+    get profile_url
+    assert_select "input[name='push[events][]'][value=chat][disabled]"
+    assert_select "input[name='push[endpoint]']", count: 0
+  end
+
+  test "the service worker is served to signed-out browsers too" do
+    delete session_url
+    get "/service-worker"
+    assert_response :success
+    assert_match "showNotification", response.body
+    assert_match "javascript", response.media_type
   end
 
   test "profile requires sign in" do
@@ -118,5 +141,74 @@ class ProfilesControllerTest < ActionDispatch::IntegrationTest
     get profile_url
     assert_select "select#game_speed option[selected][value=realtime]"
     assert_select "select#game_speed option[value=realtime][disabled]", count: 0
+  end
+
+  DEVICE = { endpoint: "https://web.push.apple.com/abc", p256dh: "k", auth: "a" }.freeze
+
+  def save_notifications(email: [], push: nil)
+    params = { settings: { allow_invites: "1" }, email_events: [ "" ] + email }
+    params[:push] = push if push
+    patch settings_profile_url, params:, as: :turbo_stream
+  end
+
+  test "notification table has live push and email boxes and disabled SMS and Pushover" do
+    get profile_url
+    Notifier::EVENTS.each_key do |event|
+      assert_select "input[name='email_events[]'][value=#{event}]:not([checked])"
+      assert_select "input[name='push[events][]'][value=#{event}]:not([checked])"
+    end
+    assert_select "#profile-settings th", "Push (this device)"
+    assert_select "#profile-settings td input[type=checkbox][disabled]", Notifier::EVENTS.size * 2
+  end
+
+  test "saves email and push choices; unknown events dropped" do
+    save_notifications(email: %w[your_turn bogus], push: DEVICE.merge(events: [ "", "chat", "bogus" ]))
+    assert_match "✓ Saved", response.body
+    assert users(:chris).reload.email?("your_turn")
+    assert_not users(:chris).email?("bogus")
+    assert_equal [ "chat" ], users(:chris).push_subscriptions.sole.events
+    get profile_url
+    assert_select "input[name='push[events][]'][value=chat][checked]"
+    assert_select "input[name='push[endpoint]'][value=?]", DEVICE[:endpoint]
+  end
+
+  test "unticking every push box removes this device" do
+    save_notifications(push: DEVICE.merge(events: [ "chat" ]))
+    save_notifications(push: DEVICE.merge(events: [ "" ]))
+    assert_empty users(:chris).push_subscriptions
+  end
+
+  test "push without a registered browser or from an unknown service is refused" do
+    [ { endpoint: "", p256dh: "", auth: "" }, DEVICE.merge(endpoint: "https://evil.example/x") ].each do |device|
+      save_notifications(push: device.merge(events: [ "chat" ]))
+      assert_response :unprocessable_content
+      assert_empty users(:chris).push_subscriptions
+    end
+  end
+
+  test "a browser moves to whoever signs in on it" do
+    users(:paula).sessions.create!.create_push_subscription!(**DEVICE, events: [ "chat" ])
+    save_notifications(push: DEVICE.merge(events: [ "invited" ]))
+    assert_empty users(:paula).push_subscriptions
+    assert_equal [ "invited" ], users(:chris).push_subscriptions.sole.events
+  end
+
+  test "logging out removes this device's push choices" do
+    save_notifications(push: DEVICE.merge(events: [ "chat" ]))
+    assert_difference("PushSubscription.count", -1) { delete session_url }
+  end
+
+  test "send test uses the saved channels, push to this device only" do
+    post test_notification_profile_url, as: :turbo_stream
+    assert_match "Turn on a notification and save first", response.body
+
+    users(:chris).sessions.create!.create_push_subscription!(**DEVICE.merge(endpoint: "https://web.push.apple.com/other"), events: [ "chat" ])
+    save_notifications(email: [ "chat" ], push: DEVICE.merge(events: [ "chat" ]))
+    assert_enqueued_emails(1) do
+      assert_enqueued_jobs(1, only: PushNotificationJob) { post test_notification_profile_url, as: :turbo_stream }
+    end
+    assert_match "✓ Test sent", response.body
+    get profile_url
+    assert_select "form[action=?]", test_notification_profile_path
   end
 end

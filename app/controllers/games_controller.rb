@@ -1,4 +1,6 @@
 class GamesController < ApplicationController
+  TABLE_GONE = "That table is no longer available".freeze
+
   GAME_ACTIONS = %i[
     action select_action end_turn undo_move undo_max_moves end_tile_action activate_outpost
     remove_meeple select_meeple activate_fort activate_cathedral activate_bazaar activate_spy silo_choice choose_temple_piece skip_canoe confirm_canoe
@@ -12,6 +14,7 @@ class GamesController < ApplicationController
   def new
     @game = Game.new
     @defaults = Current.user.game_defaults
+    prefill_rematch if params[:rematch]
   end
 
   def create
@@ -28,6 +31,7 @@ class GamesController < ApplicationController
     respond_to do |format|
       if @game.save
         log_table_opened
+        Notifier.invited(@game)
         @game.broadcast_dashboard_update
         format.html { redirect_to dashboard_path, notice: "Game created" }
         format.json { render :show, status: :created, location: @game }
@@ -39,7 +43,9 @@ class GamesController < ApplicationController
   end
 
   def show
-    @game = Game.find(params[:id])
+    @game = Game.find_by(id: params[:id])
+    return table_gone if @game.nil?
+    return show_table if @game.waiting?
     @game.instantiate
     @my_player = @game.game_players.find { |gp| gp.player == Current.user }
     # Always HTML: a Turbo form's redirect to here carries its turbo-stream Accept header, and a
@@ -80,11 +86,12 @@ class GamesController < ApplicationController
   end
 
   def join
-    @game = Game.find(params[:id])
+    @game = Game.find_by(id: params[:id])
+    return table_gone if @game.nil?
     # Locked so two joiners (or a join and a cancel) can't both win.
     error = @game.with_lock do
       if !@game.joinable_by?(Current.user)
-        "That table is no longer available"
+        TABLE_GONE
       else
         @game.add_player(Current.user)
         "Unable to join game" unless @game.save
@@ -100,11 +107,31 @@ class GamesController < ApplicationController
     @game.broadcast_game_update
     @game.broadcast_redirect(@game.opener)
     redirect_to game_path(@game)
+  rescue ActiveRecord::RecordNotFound # canceled or declined while we waited for the lock
+    table_gone
+  end
+
+  # The invited player turns the invitation down, which removes the table.
+  def decline
+    game = Game.find_by(id: params[:id])
+    return table_gone if game.nil?
+    owner = nil
+    declined = game.with_lock do
+      owner = game.opener # loads game_players, still needed for the dashboards once destroyed
+      game.waiting? && game.invited_user_id == Current.user.id && game.destroy
+    end
+    return table_gone unless declined
+    game.broadcast_dashboard_update
+    Notifier.declined(owner, Current.user.handle)
+    redirect_to dashboard_path, notice: "Invitation declined"
+  rescue ActiveRecord::RecordNotFound
+    table_gone
   end
 
   # Opener withdraws a table nobody has joined yet.
   def cancel
-    game = Game.find(params[:id])
+    game = Game.find_by(id: params[:id])
+    return table_gone if game.nil?
     canceled = game.with_lock do
       game.waiting? && game.opener == Current.user && game.destroy
     end
@@ -114,6 +141,8 @@ class GamesController < ApplicationController
     else
       redirect_to dashboard_path, alert: "Unable to cancel table"
     end
+  rescue ActiveRecord::RecordNotFound # declined while we waited for the lock
+    table_gone
   end
 
   def undo_move
@@ -262,6 +291,18 @@ class GamesController < ApplicationController
 
   private
 
+  def table_gone
+    redirect_to dashboard_path, alert: TABLE_GONE
+  end
+
+  # A table nobody has joined yet has no board to show: describe the invitation instead.
+  def show_table
+    @opener = @game.opener
+    reserved = @game.invited_user_id && ![ @game.invited_user_id, @opener&.id ].include?(Current.user.id)
+    return table_gone if reserved || @opener.nil?
+    render :table, formats: :html
+  end
+
   def realtime_create_error
     if Current.user.in_realtime_game?
       "You are already in a real-time game"
@@ -341,6 +382,22 @@ class GamesController < ApplicationController
 
     duration_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at) * 1000).round
     Rails.logger.info("[PERF-game] game_id=#{@game&.id} action=#{@game_action_name} stage=#{stage} duration_ms=#{duration_ms}")
+  end
+
+  # The Rematch link in the "game ended" email: same opponent and options, nothing created yet.
+  def prefill_rematch
+    previous = Current.user.games.find_by(id: params[:rematch])
+    opponent = previous && previous.players.where.not(id: Current.user.id).first
+    return unless opponent
+
+    @defaults = @defaults.merge(previous.options.slice("expansions", "nomads_sword", "temple")).merge(
+      "speed" => previous.realtime? ? "realtime" : previous.speed.to_s,
+      "decree" => previous.options["decree"].to_s)
+    if User.invitable.exists?(opponent.id)
+      @game.invited_user = opponent
+    else
+      flash.now[:alert] = "#{opponent.handle} isn't accepting invitations"
+    end
   end
 
   # Re-show New Game with what was submitted.

@@ -23,6 +23,7 @@
 class User < ApplicationRecord
   has_secure_password
   has_many :sessions, dependent: :destroy
+  has_many :push_subscriptions, through: :sessions, source: :push_subscription
   has_many :presences, dependent: :delete_all
 
   normalizes :email_address, with: ->(e) { e.strip.downcase }
@@ -40,6 +41,8 @@ class User < ApplicationRecord
   def allow_invites? = preferences["allow_invites"] != false
   def appear_offline? = preferences["appear_offline"] == true
   def confirm_end_turn? = preferences["confirm_end_turn"] == true
+
+  def email?(event) = preferences.fetch("email_events", []).include?(event)
 
   def game_defaults
     { "speed" => "", "decree" => Game::RANDOM_DECREE }

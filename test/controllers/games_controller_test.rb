@@ -3,6 +3,8 @@ require "turbo/broadcastable/test_helper"
 
 class GamesControllerTest < ActionDispatch::IntegrationTest
   include Turbo::Broadcastable::TestHelper
+  include ActionMailer::TestHelper
+  include ActiveJob::TestHelper
 
   setup do
     post session_url, params: { email_address: "chris@example.com", password: "password" }
@@ -1267,6 +1269,102 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_match "Paula isn&#39;t accepting invitations", response.body
     get new_game_url
     assert_select "#game_invited_user_id option[value=?]", users(:paula).id.to_s, count: 0
+  end
+
+  def paula_opens(**attrs)
+    Game.create!(state: "waiting", **attrs).tap { |g| g.players << users(:paula) }
+  end
+
+  test "invitee sees the invitation with Join and Decline" do
+    game = paula_opens(invited_user: users(:chris))
+    get game_url(game)
+    assert_response :success
+    assert_select "form[action=?]", join_game_path(game)
+    assert_select "form[action=?]", decline_game_path(game)
+    assert_match "Paula", response.body
+    assert_match "Expansions:", response.body
+  end
+
+  test "owner sees Cancel table, not Join" do
+    game = games(:chris_waiting_game)
+    get game_url(game)
+    assert_select "form[action=?]", cancel_game_path(game)
+    assert_select "form[action=?]", join_game_path(game), count: 0
+  end
+
+  test "a Real Time owner on their table page still counts as available" do
+    game = Game.create!(state: "waiting", realtime: true)
+    game.players << users(:chris)
+    get game_url(game)
+    assert_select "[data-controller=presence][data-presence-kind-value=dashboard]"
+  end
+
+  test "reserved or missing tables go to the dashboard" do
+    [ paula_opens(invited_user: users(:jules)).id, 0 ].each do |id|
+      get game_url(id)
+      assert_redirected_to dashboard_path
+      assert_equal "That table is no longer available", flash[:alert]
+    end
+  end
+
+  test "unjoinable real-time table explains and offers no Join" do
+    game = paula_opens(realtime: true)
+    get game_url(game)
+    assert_select "form[action=?]", join_game_path(game), count: 0
+    assert_match "Paula isn&#39;t available right now", response.body
+  end
+
+  test "only the invitee can decline, and declining removes the table" do
+    open_table = paula_opens
+    assert_no_difference("Game.count") { post decline_game_url(open_table) }
+    invite = paula_opens(invited_user: users(:chris))
+    assert_difference("Game.count", -1) { post decline_game_url(invite) }
+    assert_redirected_to dashboard_path
+    post decline_game_url(invite)
+    assert_equal "That table is no longer available", flash[:alert]
+    post join_game_url(invite)
+    assert_equal "That table is no longer available", flash[:alert]
+  end
+
+  test "My Games links an unstarted table to its page" do
+    get dashboard_url
+    assert_select "a[href=?]", game_path(games(:chris_waiting_game))
+  end
+
+  test "rematch pre-fills opponent and options and creates nothing" do
+    game = games(:game2player)
+    game.update!(speed: "blitz", options: { "expansions" => [ "harvest" ] })
+    assert_no_difference("Game.count") { get new_game_url(rematch: game.id) }
+    assert_select "#game_invited_user_id option[selected][value=?]", users(:paula).id.to_s
+    assert_select "select#game_speed option[selected][value=blitz]"
+    assert_select "#game_options_expansions_harvest[checked]"
+    assert_select "#game_options_expansions_nomads[checked]", count: 0
+    assert_select "select#game_options_decree option[selected][value='']"
+  end
+
+  test "rematch of someone else's game is an ordinary new game" do
+    get new_game_url(rematch: games(:paula_jules_game).id)
+    assert_response :success
+    assert_select "#game_invited_user_id option[selected][value=?]", users(:paula).id.to_s, count: 0
+  end
+
+  test "rematch says when the opponent no longer takes invites" do
+    users(:paula).update!(preferences: { "allow_invites" => false })
+    get new_game_url(rematch: games(:game2player).id)
+    assert_match "Paula isn&#39;t accepting invitations", response.body
+  end
+
+  test "creating an invitation and declining one send their emails" do
+    users(:paula).update!(preferences: { "email_events" => %w[invited declined] })
+    assert_enqueued_emails(1) { post games_url, params: { game: { speed: "", invited_user_id: users(:paula).id } } }
+    invite = paula_opens(invited_user: users(:chris))
+    assert_enqueued_emails(1) { post decline_game_url(invite) }
+  end
+
+  test "canceling a table that is already gone says so" do
+    post cancel_game_url(0)
+    assert_redirected_to dashboard_path
+    assert_equal "That table is no longer available", flash[:alert]
   end
 end
 

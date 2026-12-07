@@ -42,3 +42,10 @@
   border-collapse: collapse;
   th, td { border: 1px solid black; padding: 0.25rem 0.75rem; }
 }
+
+.notification-table {
+  border-collapse: collapse;
+  th, td { border: 1px solid black; padding: 0.25rem 0.75rem; }
+  td { text-align: center; }
+  tbody th { text-align: left; font-weight: normal; }
+}

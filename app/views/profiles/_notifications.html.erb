@@ -1,0 +1,33 @@
+<% subscription = Current.session.push_subscription %>
+<% push_key = ENV["VAPID_PUBLIC_KEY"].to_s.delete("=") %>
+<h3>Notifications</h3>
+<%= tag.div data: ({ controller: "push", push_key_value: push_key } if push_key.present?) do %>
+  <%= hidden_field_tag "email_events[]", "", id: nil %>
+  <% if push_key.present? %>
+    <%= hidden_field_tag "push[events][]", "", id: nil %>
+    <% %i[endpoint p256dh auth].each do |field| %>
+      <%= hidden_field_tag "push[#{field}]", subscription&.public_send(field), id: "push_#{field}", data: { push_target: field } %>
+    <% end %>
+  <% end %>
+
+  <table class="notification-table">
+    <thead>
+      <tr><th>Notify me</th><th>Push (this device)</th><th>Email</th><th>SMS</th><th>Pushover</th></tr>
+    </thead>
+    <tbody>
+      <% Notifier::EVENTS.each do |event, label| %>
+        <tr>
+          <th scope="row"><%= label %></th>
+          <td><%= check_box_tag "push[events][]", event, subscription&.events&.include?(event), id: nil, disabled: push_key.blank?,
+                    data: { push_target: "box", action: "push#toggle" }, aria: { label: "#{label}: push" } %></td>
+          <td><%= check_box_tag "email_events[]", event, user.email?(event), id: nil, aria: { label: "#{label}: email" } %></td>
+          <% %w[SMS Pushover].each do |channel| %>
+            <td><%= check_box_tag "unavailable", "", false, id: nil, name: nil, disabled: true, title: "Coming soon", aria: { label: "#{label}: #{channel}, coming soon" } %></td>
+          <% end %>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  <p class="save-error" data-push-target="message" role="status"></p>
+  <p><small>SMS and Pushover are coming soon.</small></p>
+<% end %>

@@ -19,4 +19,5 @@
 #
 class Session < ApplicationRecord
   belongs_to :user
+  has_one :push_subscription, dependent: :destroy
 end

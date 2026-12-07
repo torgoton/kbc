@@ -1,0 +1,5 @@
+<div class="dashboard-box">
+  <h1>Unsubscribe</h1>
+  <p>Stop "<%= Notifier::EVENTS[@event] %>" emails to <%= @user.email_address %>?</p>
+  <%= button_to "Unsubscribe", unsubscribe_path(token: params[:token]) %>
+</div>

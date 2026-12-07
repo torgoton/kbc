@@ -1,7 +1,7 @@
 #!/bin/sh
 
 secrets_file=".kamal/secrets.local"
-required_secrets="KAMAL_REGISTRY_PASSWORD RAILS_MASTER_KEY DATABASE_URL SMTP_PASSWORD"
+required_secrets="KAMAL_REGISTRY_PASSWORD RAILS_MASTER_KEY DATABASE_URL SMTP_PASSWORD VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY"
 
 if [ ! -f "$secrets_file" ]; then
   echo "Missing $secrets_file; aborting deploy." >&2

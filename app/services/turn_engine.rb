@@ -683,16 +683,21 @@ class TurnEngine
                  "reshuffled" => reshuffled },
       message: "#{game_player.player.handle} ended their turn"
     )
-    ActiveRecord::Base.transaction do
-      game_player.save
-      @game.current_player.save
-      @game.save
-    end
     max_order = @game.game_players.count - 1
-    @game.score_history if game_player.order == max_order # store this round's scores now
-    if @game.ending? && game_player.order == max_order
-      begin_silo_round(game_player) || begin_volcano_round(game_player) || finish_game(game_player)
+    wrap_up = lambda do
+      ActiveRecord::Base.transaction do
+        game_player.save
+        @game.current_player.save
+        @game.save
+      end
+      @game.score_history if game_player.order == max_order # store this round's scores now
+      if @game.ending? && game_player.order == max_order
+        begin_silo_round(game_player) || begin_volcano_round(game_player) || finish_game(game_player)
+      end
     end
+    # On the final round the turn passes on paper before the game ends or an end-of-game round
+    # moves it again, so wait to see where it lands before telling anyone.
+    @game.ending? && game_player.order == max_order ? @game.announce_turn_afterwards(&wrap_up) : wrap_up.call
   end
 
   # Owed Temple pieces of different types may be built in either order: the types on offer.

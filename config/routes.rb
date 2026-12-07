@@ -73,6 +73,7 @@ Rails.application.routes.draw do
   resources :games do
     member do
       post :join
+      post :decline
       post :cancel
       post :action
       post :end_turn
@@ -107,6 +108,7 @@ Rails.application.routes.draw do
     patch :settings
     patch :game_defaults
     patch :password
+    post :test_notification
   end
 
   get "admin", to: "admin/dashboard#index"
@@ -123,6 +125,7 @@ Rails.application.routes.draw do
   get "hidden/icons", to: "hidden#icons"
 
   resource :session
+  resource :unsubscribe, only: [ :show, :create ]
   resources :passwords, param: :token
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
@@ -135,7 +138,7 @@ Rails.application.routes.draw do
 
   # Render dynamic PWA files from app/views/pwa/* (remember to link manifest in application.html.erb)
   # get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
-  # get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
+  get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker, defaults: { format: :js }
 
   # Defines the root path route ("/")
   root "home#index"

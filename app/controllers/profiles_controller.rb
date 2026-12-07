@@ -5,6 +5,8 @@ class ProfilesController < ApplicationController
 
   rate_limit to: 10, within: 3.minutes, only: :password,
     with: -> { save_status("password", "Too many attempts. Try again later.") }
+  rate_limit to: 5, within: 10.minutes, only: :test_notification, name: "test_notification",
+    with: -> { save_status("test", "Too many tests. Try again later.") }
 
   def show
     @user = Current.user
@@ -12,10 +14,26 @@ class ProfilesController < ApplicationController
   end
 
   def settings
-    flags = params.expect(settings: FLAGS).to_h.transform_values { |v| v == "1" }
+    changes = params.expect(settings: FLAGS).to_h.transform_values { |v| v == "1" }
+    changes["email_events"] = chosen_events(params[:email_events]) if params.key?(:email_events)
     was_offline = Current.user.appear_offline?
-    save_preferences("settings", flags)
+    saved = Current.user.update(preferences: Current.user.preferences.merge(changes))
+    error = saved ? save_push_choices : Current.user.errors.full_messages.to_sentence
+    save_status("settings", error)
     PresenceBroadcaster.broadcast(Current.user, "site") if Current.user.appear_offline? != was_offline
+  end
+
+  def test_notification
+    subscription = Current.session.push_subscription
+    email = Current.user.preferences.fetch("email_events", []).any?
+    return save_status("test", "Turn on a notification and save first") unless subscription || email
+
+    if subscription
+      PushNotificationJob.perform_later(subscription.id,
+        { "title" => "KBC test", "body" => "Notifications are working.", "url" => profile_path, "suppress_if_visible" => false })
+    end
+    NotificationsMailer.with(user_id: Current.user.id).test_message.deliver_later if email
+    save_status("test", success: "✓ Test sent")
   end
 
   def game_defaults
@@ -29,6 +47,30 @@ class ProfilesController < ApplicationController
   end
 
   private
+
+  def chosen_events(raw) = Array(raw) & Notifier::EVENTS.keys
+
+  # Push choices belong to this browser. Returns why they were refused, or nil.
+  def save_push_choices
+    return unless params.key?(:push)
+    push = params.expect(push: [ :endpoint, :p256dh, :auth, { events: [] } ])
+    events = chosen_events(push[:events])
+    current = Current.session.push_subscription
+    if events.empty?
+      current&.destroy
+      return
+    end
+    return "This browser hasn't allowed notifications yet" if push[:endpoint].blank?
+
+    subscription = PushSubscription.find_or_initialize_by(endpoint: push[:endpoint])
+    subscription.assign_attributes(session: Current.session, p256dh: push[:p256dh], auth: push[:auth], events: events)
+    return "This browser's push service isn't supported" unless subscription.valid?
+    PushSubscription.transaction do
+      current.destroy if current && current.id != subscription.id
+      subscription.save!
+    end
+    nil
+  end
 
   # The reason the change was refused, or nil once it is done.
   def change_password
@@ -44,8 +86,8 @@ class ProfilesController < ApplicationController
     save_status(section, (Current.user.errors.full_messages.to_sentence unless saved))
   end
 
-  def save_status(section, error = nil)
-    message = helpers.tag.span(error ? "✗ #{error}" : "✓ Saved", class: error ? "save-error" : "save-ok")
+  def save_status(section, error = nil, success: "✓ Saved")
+    message = helpers.tag.span(error ? "✗ #{error}" : success, class: error ? "save-error" : "save-ok")
     render turbo_stream: turbo_stream.update("#{section}-status", message),
       status: error ? :unprocessable_content : :ok
   end

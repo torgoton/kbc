@@ -1,0 +1,6 @@
+Game <%== @game.id %> against <%== @opponent.handle %>: <%== { "won" => "you won", "lost" => "you lost", "draw" => "a draw" }.fetch(@result) %>.
+<%== rating_change(@me) %>
+<%== score_line(@game, @game.scores) %>
+
+Rematch: <%== new_game_url(rematch: @game.id) %>
+See final position: <%== game_url(@game) %>

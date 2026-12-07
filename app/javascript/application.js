@@ -11,6 +11,11 @@ window.Turbo.StreamActions.play_sound = function () {
   window.SoundManager?.play(this.getAttribute("key"))
 }
 
+// The push service worker asking which page this window is on now.
+navigator.serviceWorker?.addEventListener("message", ({ data, ports }) => {
+  if (data === "where") ports[0].postMessage(window.location.pathname)
+})
+
 let fancyDanceInterval;
 
 function stop_fancy_dance() {
