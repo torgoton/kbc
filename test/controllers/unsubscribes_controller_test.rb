@@ -19,4 +19,11 @@ class UnsubscribesControllerTest < ActionDispatch::IntegrationTest
     get unsubscribe_url
     assert_redirected_to root_path
   end
+
+  test "a signed-in player sees the confirmation" do
+    post session_url, params: { email_address: "chris@example.com", password: "password" }
+    post unsubscribe_url(token: Rails.application.message_verifier(:unsubscribe).generate([ users(:chris).id, "chat" ]))
+    follow_redirect!
+    assert_select ".flash-notice", /Chat message/
+  end
 end

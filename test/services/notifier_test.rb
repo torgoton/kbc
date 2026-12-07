@@ -89,4 +89,35 @@ class NotifierTest < ActiveSupport::TestCase
       game.chat_messages.create!(game_player: game_players(:chris), body: "live")
     end
   end
+
+  def pushes
+    enqueued_jobs.select { |j| j["job_class"] == "PushNotificationJob" }.map { |j| j["arguments"].last["title"] }
+  end
+
+  test "the turn that ends the game does not tell anyone it is their turn" do
+    game = Game.create!(state: "waiting")
+    [ users(:chris), users(:paula) ].each { |u| game.add_player(u) }
+    game.start
+    game.reload
+    last = game.game_players.max_by(&:order)
+    game.update!(end_trigger_count: 1, mandatory_count: 0, current_player: last)
+    game.game_players.each { |gp| subscribe gp.player, "your_turn", "game_ended" }
+    clear_enqueued_jobs
+    TurnEngine.new(game).end_turn
+    assert game.reload.completed?
+    assert_equal [ "Game ended", "Game ended" ], pushes
+  end
+
+  test "a round wrap that hands the turn around tells only whoever ends up with it, once" do
+    subscribe users(:chris), "your_turn"
+    subscribe users(:paula), "your_turn"
+    game = games(:game2player)
+    game.announce_turn_afterwards do
+      game.update!(current_player: game_players(:paula))
+      game.update!(current_player: game_players(:chris))
+    end
+    assert_equal [ "Your turn" ], pushes
+    job = enqueued_jobs.find { |j| j["job_class"] == "PushNotificationJob" }
+    assert_equal users(:chris), PushSubscription.find(job["arguments"].first).session.user
+  end
 end

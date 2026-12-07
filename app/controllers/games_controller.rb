@@ -130,7 +130,8 @@ class GamesController < ApplicationController
 
   # Opener withdraws a table nobody has joined yet.
   def cancel
-    game = Game.find(params[:id])
+    game = Game.find_by(id: params[:id])
+    return table_gone if game.nil?
     canceled = game.with_lock do
       game.waiting? && game.opener == Current.user && game.destroy
     end
@@ -140,6 +141,8 @@ class GamesController < ApplicationController
     else
       redirect_to dashboard_path, alert: "Unable to cancel table"
     end
+  rescue ActiveRecord::RecordNotFound # declined while we waited for the lock
+    table_gone
   end
 
   def undo_move

@@ -1360,6 +1360,12 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     invite = paula_opens(invited_user: users(:chris))
     assert_enqueued_emails(1) { post decline_game_url(invite) }
   end
+
+  test "canceling a table that is already gone says so" do
+    post cancel_game_url(0)
+    assert_redirected_to dashboard_path
+    assert_equal "That table is no longer available", flash[:alert]
+  end
 end
 
 class GamesControllerUnauthenticatedTest < ActionDispatch::IntegrationTest

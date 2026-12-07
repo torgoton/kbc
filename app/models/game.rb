@@ -155,6 +155,16 @@ class Game < ApplicationRecord
     options.fetch("expansions", []).include?(name)
   end
 
+  # Holds "your turn" while the block moves the turn around, then sends it once for the result.
+  def announce_turn_afterwards
+    @holding_turn_notice = true
+    yield
+    @holding_turn_notice = @turn_passed = false
+    Notifier.your_turn(self) if playing? && current_player
+  ensure
+    @holding_turn_notice = false
+  end
+
   # No clock and no expectation that anyone is waiting right now.
   def untimed? = speed.nil? && !realtime?
 
@@ -757,7 +767,7 @@ class Game < ApplicationRecord
   private
 
   def notify_turn
-    return unless @turn_passed
+    return unless @turn_passed && !@holding_turn_notice
     @turn_passed = false
     Notifier.your_turn(self) if playing? && current_player
   end
