@@ -10,6 +10,7 @@
 #  handle            :string           not null
 #  last_seen_at      :datetime
 #  password_digest   :string           not null
+#  preferences       :jsonb            not null
 #  rating            :integer          default(1500), not null
 #  created_at        :datetime         not null
 #  updated_at        :datetime         not null
@@ -137,5 +138,35 @@ class UserTest < ActiveSupport::TestCase
   test "admin? reflects the admin column" do
     assert users(:chris).admin?
     assert_not users(:paula).admin?
+  end
+
+  test "preference defaults" do
+    u = users(:chris)
+    assert u.allow_invites?
+    assert_not u.appear_offline?
+    assert_not u.confirm_end_turn?
+    assert_equal({ "speed" => "", "decree" => "random", "expansions" => Game::EXPANSIONS.keys,
+                   "nomads_sword" => true, "temple" => "allowed" }, u.game_defaults)
+  end
+
+  test "saved decree None is kept" do
+    users(:chris).update!(preferences: { "game_defaults" => { "decree" => "" } })
+    assert_equal "", users(:chris).game_defaults["decree"]
+  end
+
+  test "invitable excludes opted-out and unapproved users" do
+    users(:paula).update!(preferences: { "allow_invites" => false })
+    assert_not_includes User.invitable, users(:paula)
+    assert_not_includes User.invitable, users(:exemplar)
+    assert_includes User.invitable, users(:jules)
+  end
+
+  test "appear offline hides online status but not presence or real-time joining" do
+    paula = users(:paula)
+    %w[site dashboard].each { |k| Presence.create!(user: paula, kind: k, connection_id: "x", last_ping_at: Time.current) }
+    paula.update!(preferences: { "appear_offline" => true })
+    assert_not paula.online?
+    assert Presence.online?(paula.id, "site")
+    assert paula.on_dashboard?
   end
 end
