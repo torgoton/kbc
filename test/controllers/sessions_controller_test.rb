@@ -28,4 +28,11 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     delete session_url
     assert_redirected_to root_path
   end
+
+  test "signing in returns to the page that was asked for, even via the sign-in page" do
+    get statistics_url
+    follow_redirect!
+    post session_url, params: { email_address: "chris@example.com", password: "password" }
+    assert_redirected_to statistics_url
+  end
 end

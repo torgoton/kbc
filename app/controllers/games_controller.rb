@@ -1,4 +1,6 @@
 class GamesController < ApplicationController
+  TABLE_GONE = "That table is no longer available".freeze
+
   GAME_ACTIONS = %i[
     action select_action end_turn undo_move undo_max_moves end_tile_action activate_outpost
     remove_meeple select_meeple activate_fort activate_cathedral activate_bazaar activate_spy silo_choice choose_temple_piece skip_canoe confirm_canoe
@@ -39,7 +41,9 @@ class GamesController < ApplicationController
   end
 
   def show
-    @game = Game.find(params[:id])
+    @game = Game.find_by(id: params[:id])
+    return table_gone if @game.nil?
+    return show_table if @game.waiting?
     @game.instantiate
     @my_player = @game.game_players.find { |gp| gp.player == Current.user }
     # Always HTML: a Turbo form's redirect to here carries its turbo-stream Accept header, and a
@@ -80,11 +84,12 @@ class GamesController < ApplicationController
   end
 
   def join
-    @game = Game.find(params[:id])
+    @game = Game.find_by(id: params[:id])
+    return table_gone if @game.nil?
     # Locked so two joiners (or a join and a cancel) can't both win.
     error = @game.with_lock do
       if !@game.joinable_by?(Current.user)
-        "That table is no longer available"
+        TABLE_GONE
       else
         @game.add_player(Current.user)
         "Unable to join game" unless @game.save
@@ -100,6 +105,23 @@ class GamesController < ApplicationController
     @game.broadcast_game_update
     @game.broadcast_redirect(@game.opener)
     redirect_to game_path(@game)
+  rescue ActiveRecord::RecordNotFound # canceled or declined while we waited for the lock
+    table_gone
+  end
+
+  # The invited player turns the invitation down, which removes the table.
+  def decline
+    game = Game.find_by(id: params[:id])
+    return table_gone if game.nil?
+    declined = game.with_lock do
+      game.game_players.load # still needed for the dashboards once destroyed
+      game.waiting? && game.invited_user_id == Current.user.id && game.destroy
+    end
+    return table_gone unless declined
+    game.broadcast_dashboard_update
+    redirect_to dashboard_path, notice: "Invitation declined"
+  rescue ActiveRecord::RecordNotFound
+    table_gone
   end
 
   # Opener withdraws a table nobody has joined yet.
@@ -261,6 +283,18 @@ class GamesController < ApplicationController
   end
 
   private
+
+  def table_gone
+    redirect_to dashboard_path, alert: TABLE_GONE
+  end
+
+  # A table nobody has joined yet has no board to show: describe the invitation instead.
+  def show_table
+    @opener = @game.opener
+    reserved = @game.invited_user_id && ![ @game.invited_user_id, @opener&.id ].include?(Current.user.id)
+    return table_gone if reserved || @opener.nil?
+    render :table, formats: :html
+  end
 
   def realtime_create_error
     if Current.user.in_realtime_game?

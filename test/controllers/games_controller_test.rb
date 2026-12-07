@@ -1268,6 +1268,66 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     get new_game_url
     assert_select "#game_invited_user_id option[value=?]", users(:paula).id.to_s, count: 0
   end
+
+  def paula_opens(**attrs)
+    Game.create!(state: "waiting", **attrs).tap { |g| g.players << users(:paula) }
+  end
+
+  test "invitee sees the invitation with Join and Decline" do
+    game = paula_opens(invited_user: users(:chris))
+    get game_url(game)
+    assert_response :success
+    assert_select "form[action=?]", join_game_path(game)
+    assert_select "form[action=?]", decline_game_path(game)
+    assert_match "Paula", response.body
+    assert_match "Expansions:", response.body
+  end
+
+  test "owner sees Cancel table, not Join" do
+    game = games(:chris_waiting_game)
+    get game_url(game)
+    assert_select "form[action=?]", cancel_game_path(game)
+    assert_select "form[action=?]", join_game_path(game), count: 0
+  end
+
+  test "a Real Time owner on their table page still counts as available" do
+    game = Game.create!(state: "waiting", realtime: true)
+    game.players << users(:chris)
+    get game_url(game)
+    assert_select "[data-controller=presence][data-presence-kind-value=dashboard]"
+  end
+
+  test "reserved or missing tables go to the dashboard" do
+    [ paula_opens(invited_user: users(:jules)).id, 0 ].each do |id|
+      get game_url(id)
+      assert_redirected_to dashboard_path
+      assert_equal "That table is no longer available", flash[:alert]
+    end
+  end
+
+  test "unjoinable real-time table explains and offers no Join" do
+    game = paula_opens(realtime: true)
+    get game_url(game)
+    assert_select "form[action=?]", join_game_path(game), count: 0
+    assert_match "Paula isn&#39;t available right now", response.body
+  end
+
+  test "only the invitee can decline, and declining removes the table" do
+    open_table = paula_opens
+    assert_no_difference("Game.count") { post decline_game_url(open_table) }
+    invite = paula_opens(invited_user: users(:chris))
+    assert_difference("Game.count", -1) { post decline_game_url(invite) }
+    assert_redirected_to dashboard_path
+    post decline_game_url(invite)
+    assert_equal "That table is no longer available", flash[:alert]
+    post join_game_url(invite)
+    assert_equal "That table is no longer available", flash[:alert]
+  end
+
+  test "My Games links an unstarted table to its page" do
+    get dashboard_url
+    assert_select "a[href=?]", game_path(games(:chris_waiting_game))
+  end
 end
 
 class GamesControllerUnauthenticatedTest < ActionDispatch::IntegrationTest

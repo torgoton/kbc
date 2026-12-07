@@ -3,7 +3,8 @@ class SessionsController < ApplicationController
   rate_limit to: 10, within: 3.minutes, only: :create, with: -> { redirect_to new_session_url, alert: "Try again later." }
 
   def new
-    session[:return_to_after_authenticating] = dashboard_path
+    # Keep the page that sent them here (an email link, say).
+    session[:return_to_after_authenticating] ||= dashboard_path
   end
 
   def create

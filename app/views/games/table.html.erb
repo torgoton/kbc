@@ -1,0 +1,43 @@
+<% content_for :title, "KBC Table #{@game.id}" %>
+<% owner = @opener == Current.user %>
+<%# Redirects the owner into the game the moment someone joins. %>
+<%= turbo_stream_from "user_#{Current.user.id}" %>
+<% if owner && @game.realtime? %>
+  <%# Real Time tables are joinable only while the owner is "on the dashboard"; this page counts. %>
+  <div data-controller="presence" data-presence-kind-value="dashboard"></div>
+<% end %>
+
+<div class="dashboard-box">
+  <h1>
+    <% if owner %>
+      Your table
+    <% elsif @game.invited_user_id == Current.user.id %>
+      <%= @opener.handle %> (<%= rating_badge(@opener) %>) invites you to a game
+    <% else %>
+      <%= @opener.handle %> (<%= rating_badge(@opener) %>) opened a table
+    <% end %>
+  </h1>
+
+  <div class="dashboard-section">
+    <p><%= @game.speed_label || "Untimed" %> · <%= @game.options_label %></p>
+
+    <% if owner %>
+      <p>Waiting for <%= @game.invited_user&.handle || "an opponent" %>.</p>
+      <%= button_to "Cancel table", cancel_game_path(@game), data: { turbo_confirm: "Cancel this table?" } %>
+    <% else %>
+      <p>Ratings: you <%= rating_badge(Current.user) %>, <%= @opener.handle %> <%= rating_badge(@opener) %></p>
+      <% if @game.joinable_by?(Current.user) %>
+        <%= button_to "Join", join_game_path(@game) %>
+      <% elsif Current.user.in_realtime_game? %>
+        <p>You are already in a real-time game.</p>
+      <% else %>
+        <p><%= "#{@opener.handle} isn't available right now. Try again shortly." %></p>
+      <% end %>
+      <% if @game.invited_user_id == Current.user.id %>
+        <%= button_to "Decline", decline_game_path(@game) %>
+      <% end %>
+    <% end %>
+
+    <p><%= link_to "Dashboard", dashboard_path %></p>
+  </div>
+</div>

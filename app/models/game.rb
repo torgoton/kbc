@@ -149,6 +149,9 @@ class Game < ApplicationRecord
     options.fetch("expansions", []).include?(name)
   end
 
+  # No clock and no expectation that anyone is waiting right now.
+  def untimed? = speed.nil? && !realtime?
+
   # The player who opened the table: the first one seated.
   def opener
     game_players.min_by(&:id)&.player

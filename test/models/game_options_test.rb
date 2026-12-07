@@ -133,4 +133,10 @@ class GameOptionsTest < ActiveSupport::TestCase
     game = started_game({ "expansions" => %w[nomads] })
     game.game_players.each { |gp| assert_equal %w[MandatoryTile], gp.tiles.map { |t| t["klass"] } }
   end
+
+  test "untimed means no clock and not Real Time" do
+    assert Game.new.untimed?
+    assert_not Game.new(speed: "blitz").untimed?
+    assert_not Game.new(realtime: true).untimed?
+  end
 end
