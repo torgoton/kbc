@@ -119,4 +119,59 @@ class ProfilesControllerTest < ActionDispatch::IntegrationTest
     assert_select "select#game_speed option[selected][value=realtime]"
     assert_select "select#game_speed option[value=realtime][disabled]", count: 0
   end
+
+  DEVICE = { endpoint: "https://web.push.apple.com/abc", p256dh: "k", auth: "a" }.freeze
+
+  def save_notifications(email: [], push: nil)
+    params = { settings: { allow_invites: "1" }, email_events: [ "" ] + email }
+    params[:push] = push if push
+    patch settings_profile_url, params:, as: :turbo_stream
+  end
+
+  test "notification table has live push and email boxes and disabled SMS and Pushover" do
+    get profile_url
+    Notifier::EVENTS.each_key do |event|
+      assert_select "input[name='email_events[]'][value=#{event}]:not([checked])"
+      assert_select "input[name='push[events][]'][value=#{event}]:not([checked])"
+    end
+    assert_select "#profile-settings th", "Push (this device)"
+    assert_select "#profile-settings td input[type=checkbox][disabled]", Notifier::EVENTS.size * 2
+  end
+
+  test "saves email and push choices; unknown events dropped" do
+    save_notifications(email: %w[your_turn bogus], push: DEVICE.merge(events: [ "", "chat", "bogus" ]))
+    assert_match "✓ Saved", response.body
+    assert users(:chris).reload.email?("your_turn")
+    assert_not users(:chris).email?("bogus")
+    assert_equal [ "chat" ], users(:chris).push_subscriptions.sole.events
+    get profile_url
+    assert_select "input[name='push[events][]'][value=chat][checked]"
+    assert_select "input[name='push[endpoint]'][value=?]", DEVICE[:endpoint]
+  end
+
+  test "unticking every push box removes this device" do
+    save_notifications(push: DEVICE.merge(events: [ "chat" ]))
+    save_notifications(push: DEVICE.merge(events: [ "" ]))
+    assert_empty users(:chris).push_subscriptions
+  end
+
+  test "push without a registered browser or from an unknown service is refused" do
+    [ { endpoint: "", p256dh: "", auth: "" }, DEVICE.merge(endpoint: "https://evil.example/x") ].each do |device|
+      save_notifications(push: device.merge(events: [ "chat" ]))
+      assert_response :unprocessable_content
+      assert_empty users(:chris).push_subscriptions
+    end
+  end
+
+  test "a browser moves to whoever signs in on it" do
+    users(:paula).sessions.create!.create_push_subscription!(**DEVICE, events: [ "chat" ])
+    save_notifications(push: DEVICE.merge(events: [ "invited" ]))
+    assert_empty users(:paula).push_subscriptions
+    assert_equal [ "invited" ], users(:chris).push_subscriptions.sole.events
+  end
+
+  test "logging out removes this device's push choices" do
+    save_notifications(push: DEVICE.merge(events: [ "chat" ]))
+    assert_difference("PushSubscription.count", -1) { delete session_url }
+  end
 end

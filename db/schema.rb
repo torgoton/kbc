@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_000048) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_001821) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -149,6 +149,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000048) do
     t.datetime "updated_at", null: false
     t.index ["connection_id", "kind"], name: "index_presences_on_connection_id_and_kind", unique: true
     t.index ["user_id"], name: "index_presences_on_user_id"
+  end
+
+  create_table "push_subscriptions", force: :cascade do |t|
+    t.bigint "session_id", null: false
+    t.string "endpoint", null: false
+    t.string "p256dh", null: false
+    t.string "auth", null: false
+    t.jsonb "events", default: [], null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["endpoint"], name: "index_push_subscriptions_on_endpoint", unique: true
+    t.index ["session_id"], name: "index_push_subscriptions_on_session_id", unique: true
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -328,6 +340,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000048) do
   add_foreign_key "moves", "game_players"
   add_foreign_key "moves", "games"
   add_foreign_key "presences", "users"
+  add_foreign_key "push_subscriptions", "sessions", on_delete: :cascade
   add_foreign_key "sessions", "users"
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
