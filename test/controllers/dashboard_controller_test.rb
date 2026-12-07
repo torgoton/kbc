@@ -70,11 +70,11 @@ class DashboardControllerTest < ActionDispatch::IntegrationTest
 
     get dashboard_url
     assert_select ".game-options",
-      text: "Tiles: Donation Desert, Farm, Oasis · Goals: Castles, Fishermen · Tasks: Compass Points · Decree: Native Soil"
+      text: "Tiles: Oasis, Farm, Donation Desert · Goals: Castles, Fishermen · Tasks: Compass Points · Decree: Native Soil"
     assert_select ".game-options", text: /Sometimes/, count: 0
 
     game.update!(tasks: [], decree: nil)
     get dashboard_url
-    assert_select ".game-options", text: "Tiles: Donation Desert, Farm, Oasis · Goals: Castles, Fishermen · Decree: None"
+    assert_select ".game-options", text: "Tiles: Oasis, Farm, Donation Desert · Goals: Castles, Fishermen · Decree: None"
   end
 end
