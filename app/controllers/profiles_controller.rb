@@ -11,6 +11,7 @@ class ProfilesController < ApplicationController
   def show
     @user = Current.user
     @defaults = Current.user.game_defaults
+    @completed_games = Current.user.completed_games.includes(game_players: :player)
   end
 
   def settings

@@ -480,9 +480,10 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_select "input#game_options_temple_allowed[checked]"
     options = css_select("select#game_options_decree option")
     assert_equal [ "None", "" ], [ options.first.text, options.first["value"] ]
-    assert_equal [ "Random", "random" ], [ options[1].text, options[1]["value"] ]
-    assert_select "select#game_options_decree option[selected]", count: 1, text: "Random"
-    assert_equal Game::DECREES.values.map { |d| d[:label] }.sort, options.drop(2).map(&:text), "decrees alphabetically"
+    assert_equal [ [ "Sometimes (50%)", "sometimes" ], [ "Usually (80%)", "usually" ], [ "Random", "random" ] ],
+      options[1..3].map { |o| [ o.text, o["value"] ] }
+    assert_select "select#game_options_decree option[selected]", count: 1, text: "Sometimes (50%)"
+    assert_equal Game::DECREES.values.map { |d| d[:label] }.sort, options.drop(4).map(&:text), "decrees alphabetically"
     assert_select "input#game_options_nomads_sword[checked]"
   end
 
@@ -500,8 +501,10 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     post games_url, params: { game: { options: { decree: "ferry" } } }
     assert_equal "ferry", Game.last.options["decree"]
 
-    post games_url, params: { game: { options: { decree: "random" } } }
-    assert_equal "random", Game.last.options["decree"]
+    %w[random sometimes usually].each do |choice|
+      post games_url, params: { game: { options: { decree: choice } } }
+      assert_equal choice, Game.last.options["decree"]
+    end
 
     post games_url, params: { game: { options: { decree: "bogus" } } }
     assert_nil Game.last.options["decree"]
@@ -532,6 +535,40 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "random", game.options["decree"]
   end
 
+  # Starts a game whose percentile roll (rand(100)) is fixed.
+  def start_with_decree_roll(choice, roll)
+    game = Game.new(state: "waiting", options: { "decree" => choice })
+    game.define_singleton_method(:rand) { |max = 0| max == 100 ? roll : super(max) }
+    game.add_player(users(:chris))
+    game.add_player(users(:jules))
+    game.save!
+    game.start
+    game
+  end
+
+  test "Sometimes puts a decree in play in 50% of games, Usually in 80%" do
+    { "sometimes" => 50, "usually" => 80 }.each do |choice, percent|
+      game = start_with_decree_roll(choice, percent - 1)
+      assert_includes Game::DECREES.keys, game.decree["name"], choice
+      assert_equal choice, game.options["decree"]
+
+      game = start_with_decree_roll(choice, percent)
+      assert_nil game.decree, choice
+      assert_equal "Decree: None", game.moves.find_by!(action: "select_decree").message, choice
+    end
+  end
+
+  test "a game with Emperor's Choice None logs no decree entry" do
+    game = start_with_decree_roll("", 0)
+    assert_not game.moves.exists?(action: "select_decree")
+  end
+
+  test "POST create logs the expansions and Emperor's Choice in the game_options move message" do
+    post games_url, params: { game: { options: { expansions: %w[nomads harvest], nomads_sword: "0", decree: "usually" } } }
+    assert_equal "Game options: Untimed · Expansions: Nomads (No Sword), Harvest · Decree: Usually (80%)",
+      Game.last.moves.find_by!(action: "game_options").message
+  end
+
   test "GET new renders a help dialog explaining timed games" do
     get new_game_url
     assert_select "dialog"
@@ -555,7 +592,7 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_not opened.reversible
 
     options = game.moves.find_by(action: "game_options")
-    assert_equal "Game options: Untimed", options.message
+    assert_equal "Game options: Untimed · Expansions: None · Decree: None", options.message
     assert_nil options.game_player_id
     assert options.deliberate
     assert_not options.reversible

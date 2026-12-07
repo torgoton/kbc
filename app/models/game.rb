@@ -58,7 +58,12 @@ class Game < ApplicationRecord
     "marshlands" => { label: "Marshlands", enabled: true },
     "harvest" => { label: "Harvest", enabled: true }
   }.freeze
-  RANDOM_DECREE = "random".freeze
+  # Decree choices that draw a random decree, in `percent` of games.
+  RANDOM_DECREES = {
+    "sometimes" => { label: "Sometimes (50%)", percent: 50 },
+    "usually" => { label: "Usually (80%)", percent: 80 },
+    "random" => { label: "Random", percent: 100 }
+  }.freeze
   # The Emperor's Choice decrees: `description` is the player-facing rule text shown in the game.
   DECREES = {
     "island" => {
@@ -116,7 +121,7 @@ class Game < ApplicationRecord
     options = { "expansions" => expansions }
     options["nomads_sword"] = raw[:nomads_sword] == "1" if expansions.include?("nomads")
     options["temple"] = raw[:temple] if expansions.include?("marshlands") && TEMPLE_CHOICES.include?(raw[:temple])
-    options["decree"] = raw[:decree] if DECREES.key?(raw[:decree]) || raw[:decree] == RANDOM_DECREE
+    options["decree"] = raw[:decree] if DECREES.key?(raw[:decree]) || RANDOM_DECREES.key?(raw[:decree])
     options
   end
 
@@ -434,7 +439,20 @@ class Game < ApplicationRecord
   # The game-options line shown on the dashboard: expansions, then the chosen decree if any.
   # e.g. "Expansions: Nomads (Maybe Sword) · Decree: Ferry"
   def options_label
-    [ expansions_label, (decree_label = options["decree"] == RANDOM_DECREE ? "Random" : DECREES.dig(options["decree"], :label)) && "Decree: #{decree_label}" ].compact.join(" · ")
+    decree_label = (RANDOM_DECREES[options["decree"]] || DECREES[options["decree"]])&.fetch(:label)
+    [ expansions_label, decree_label && "Decree: #{decree_label}" ].compact.join(" · ")
+  end
+
+  # The dashboard line for a started game: what was actually drawn, not what the table chose.
+  def setup_label
+    tiles = moves.find_by(action: "populate_boards")&.payload&.fetch("tiles")
+    tiles = Array(tiles).map { |t| t["klass"].delete_suffix("Tile").titleize }.uniq.sort
+    [
+      "Tiles: #{tiles.join(', ')}",
+      "Goals: #{Array(goals).map(&:titleize).join(', ')}",
+      ("Tasks: #{tasks.map(&:titleize).join(', ')}" if tasks.present?),
+      "Decree: #{decree_info&.fetch(:label) || 'None'}"
+    ].compact.join(" · ")
   end
 
   def player_handles
@@ -515,8 +533,6 @@ class Game < ApplicationRecord
       user = gp.player
       broadcast_update_to("user_#{user.id}", target: "dashboard-my-games",
         partial: "dashboard/my_games", locals: { games: user.my_games.includes(game_players: :player), viewer: user })
-      broadcast_update_to("user_#{user.id}", target: "dashboard-completed-games",
-        partial: "dashboard/completed_games", locals: { games: user.completed_games.includes(game_players: :player) })
     end
     User.where(approved: true).each do |user|
       broadcast_update_to("user_#{user.id}", target: "dashboard-waiting-games",
@@ -819,15 +835,18 @@ class Game < ApplicationRecord
   # is in play, with whatever was placed for it.
   def select_decree
     self.decree = nil
-    name = options["decree"] == RANDOM_DECREE ? DECREES.keys.sample : options["decree"]
-    return unless DECREES.key?(name)
-    self.decree = { "name" => name }
+    name = options["decree"]
+    if (random = RANDOM_DECREES[name])
+      name = (DECREES.keys.sample if rand(100) < random[:percent])
+    end
+    return unless DECREES.key?(name) || random # a random draw is logged even when it comes up empty
+    self.decree = { "name" => name } if name
     decree["map"] = rand(Boards::Island::SECTIONS.size) if island?
     self.move_count += 1
     moves.build(
       order: move_count,
       action: "select_decree",
-      message: "Decree: #{decree_info[:label]}",
+      message: "Decree: #{decree_info&.fetch(:label) || "None"}",
       payload: { "decree" => decree },
       deliberate: false,
       reversible: false

@@ -31,6 +31,25 @@ class ProfilesControllerTest < ActionDispatch::IntegrationTest
     assert_match "javascript", response.media_type
   end
 
+  test "completed games are listed on the profile, with their setup, and not on the dashboard" do
+    game = games(:completed_game)
+    game.update!(goals: %w[castles fishermen], decree: { "name" => "ferry" })
+    game.moves.create!(order: 1, action: "populate_boards", message: "Tiles placed",
+      payload: { "tiles" => [ { "klass" => "FarmTile" } ] }, deliberate: false, reversible: false)
+    post session_url, params: { email_address: "chris@example.com", password: "password" }
+
+    get profile_url
+    assert_select "#profile-completed-games" do
+      assert_select "h2", "Completed Games"
+      assert_select "a.game-row[href=?]", game_path(game)
+      assert_select ".game-options", text: "Tiles: Farm · Goals: Castles, Fishermen · Decree: Ferry"
+    end
+
+    get dashboard_url
+    assert_select "h2", text: "Completed Games", count: 0
+    assert_select "a[href=?]", game_path(game), count: 0
+  end
+
   test "profile requires sign in" do
     delete session_url
     get profile_url

@@ -30,4 +30,8 @@
     <h2>Change Password</h2>
     <%= render "password" %>
   </div>
+
+  <div id="profile-completed-games" class="dashboard-section">
+    <%= render "completed_games", games: @completed_games %>
+  </div>
 </div>
