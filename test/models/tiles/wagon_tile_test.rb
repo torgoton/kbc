@@ -41,6 +41,7 @@ class Tiles::WagonTileTest < ActiveSupport::TestCase
 
   test "activatable? is true when wagon in supply" do
     state = BoardState.new
+    state.place_settlement(5, 5, 0)
     assert tile.activatable?(player_order: 0, board_contents: with_terrain(state, all_grass_board), supply: { "wagon" => 1 })
   end
 
@@ -71,7 +72,7 @@ class Tiles::WagonTileTest < ActiveSupport::TestCase
     assert_not_includes destinations, [ 0, 0 ]
   end
 
-  test "valid_destinations (placement) falls back to all suitable hexes when no adjacent suitable" do
+  test "valid_destinations never waives adjacency when placing" do
     land_neighbors = BoardState.new.neighbors(5, 5)
     terrain = {}
     20.times { |r| 20.times { |c| terrain[[ r, c ]] = "G" } }
@@ -79,7 +80,7 @@ class Tiles::WagonTileTest < ActiveSupport::TestCase
     state = BoardState.new
     state.place_settlement(5, 5, 0)
     destinations = tile.valid_destinations(board_contents: with_terrain(state, BoardStub.new(terrain)), player_order: 0, supply: { "wagon" => 1 })
-    assert_includes destinations, [ 0, 0 ]
+    assert_empty destinations
   end
 
   test "valid_destinations (placement) excludes occupied hexes" do

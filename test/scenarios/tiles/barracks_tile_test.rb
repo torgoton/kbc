@@ -1,7 +1,7 @@
 require "test_helper"
 
-# BarracksTile lets the player place a warrior from supply (adjacent to an
-# existing settlement if possible, otherwise anywhere on buildable terrain) or
+# BarracksTile lets the player place a warrior from supply (only adjacent
+# to an existing settlement) or
 # remove one of their own placed warriors back to supply, without consuming
 # the mandatory build count.
 class BarracksTileTest < ActiveSupport::TestCase
@@ -29,19 +29,12 @@ class BarracksTileTest < ActiveSupport::TestCase
     assert_not_includes scenario.usable_tiles(0), "BarracksTile"
   end
 
-  test "places a warrior anywhere on buildable terrain when no settlement is adjacent to one" do
+  test "is not activatable with no settlement to place a warrior next to" do
     scenario = GameScenario.new
     scenario.give_warriors(0, 1)
     scenario.give_tile(0, "BarracksTile", from: [ 0, 0 ])
 
-    scenario.activate_tile(:barracks)
-    target = scenario.buildable_cells.first
-    assert_includes Tiles::Tile::BUILDABLE_TERRAIN, scenario.terrain_at(target)
-
-    scenario.move_meeple_step(to: target)
-
-    assert_equal "warrior", scenario.meeple_at(target)
-    assert_equal 0, scenario.warriors_remaining(0)
+    assert_not_includes scenario.available_tile_actions(0), "BarracksTile"
   end
 
   test "removes one of the player's own placed warriors back to supply" do

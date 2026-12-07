@@ -12,7 +12,7 @@ module Tiles
       end
 
       def activatable?(player_order:, board_contents:, hand: nil, supply: Hash.new(0))
-        supply["ship"] > 0 || board_contents.ships_for(player_order).any?
+        valid_destinations(board_contents:, player_order:, supply:).any?
       end
 
       # No from_row/from_col: placement hexes + own ship hex (for popup triggering).
@@ -32,14 +32,11 @@ module Tiles
       private
 
       def placement_hexes(board_contents:, player_order:)
-        own = board_contents.adjacency_sources_for(player_order)
-        adjacent = own.flat_map do |r, c|
+        board_contents.adjacency_sources_for(player_order).flat_map do |r, c|
           board_contents.neighbors_where(r, c) do |nr, nc|
-            board_contents.empty?(nr, nc) && board_contents.terrain_at(nr, nc) == "W"
+            board_contents.available_for_building?(nr, nc) && board_contents.terrain_at(nr, nc) == "W"
           end
         end.uniq
-        return adjacent unless adjacent.empty?
-        board_contents.cells.select { |r, c| board_contents.empty?(r, c) && board_contents.terrain_at(r, c) == "W" }
       end
     end
   end

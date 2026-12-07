@@ -65,6 +65,10 @@ class Tiles::ScoutAdjacencyTest < ActiveSupport::TestCase
     assert_scout_acts_like_settlement(Tiles::Location::BarracksTile.new(0), Terrain.new({}, "G"), supply: { "warrior" => 1 })
   end
 
+  test "City Hall" do
+    assert_scout_acts_like_settlement(Tiles::Location::CityHallTile.new(0), Terrain.new({}, "G"), supply: { "city_hall" => 1 })
+  end
+
   test "Lighthouse and Wagon" do
     water = Terrain.new({ [ 10, 11 ] => "W", [ 3, 3 ] => "W" }, "G")
     assert_scout_acts_like_settlement(Tiles::Location::LighthouseTile.new(0), water, supply: { "ship" => 1 })

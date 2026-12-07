@@ -20,6 +20,11 @@ class PlateausScenarioTest < ActiveSupport::TestCase
     [ near, far, mountains ]
   end
 
+  # Meeples are only placed next to your own settlements.
+  def settle_next_to(scenario, spot)
+    scenario.place_settlement(0, at: scenario.neighbors(spot).find { |n| scenario.terrain_at(n) != "M" })
+  end
+
   test "building next to mountains highlights them and the built hex, and pauses everything else" do
     scenario = plateau_scenario
     near, _, mountains = spots(scenario)
@@ -100,6 +105,7 @@ class PlateausScenarioTest < ActiveSupport::TestCase
   test "a warrior placed by Barracks may move to a mountain too" do
     scenario = plateau_scenario
     near, _, mountains = spots(scenario)
+    settle_next_to(scenario, near)
     scenario.give_warriors(0, 1)
     scenario.give_tile(0, "BarracksTile", from: [ 0, 0 ])
     scenario.activate_tile(:barracks)
@@ -114,6 +120,7 @@ class PlateausScenarioTest < ActiveSupport::TestCase
   test "a wagon placed next to mountains may move to one too" do
     scenario = plateau_scenario
     near, _, mountains = spots(scenario)
+    settle_next_to(scenario, near)
     scenario.game_player(0).tap { |gp| gp.add_wagons!(1) }.save!
     scenario.give_tile(0, "WagonTile", from: [ 0, 0 ])
     scenario.activate_tile(:wagon)
@@ -131,6 +138,7 @@ class PlateausScenarioTest < ActiveSupport::TestCase
       scenario.neighbors(w).any? { |n| scenario.terrain_at(n) == "M" && scenario.owner_at(n).nil? }
     end
     skip "fixed boards have no water next to mountains" unless water
+    settle_next_to(scenario, water)
     scenario.game_player(0).tap { |gp| gp.add_ships!(1) }.save!
     scenario.give_tile(0, "LighthouseTile", from: [ 0, 0 ])
     scenario.activate_tile(:lighthouse)

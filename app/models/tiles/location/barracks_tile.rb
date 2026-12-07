@@ -12,7 +12,7 @@ module Tiles
       end
 
       def activatable?(player_order:, board_contents:, hand: nil, supply: Hash.new(0))
-        supply["warrior"] > 0 || board_contents.warriors_for(player_order).any?
+        valid_destinations(board_contents:, player_order:, supply:).any?
       end
 
       def valid_destinations(from_row: nil, from_col: nil, board_contents:, player_order:, hand: nil, supply: Hash.new(0))
@@ -24,16 +24,11 @@ module Tiles
       private
 
       def placement_hexes(board_contents:, player_order:)
-        all_valid = board_contents.cells.select do |r, c|
-          BUILDABLE_TERRAIN.include?(board_contents.terrain_at(r, c)) && board_contents.available_for_building?(r, c)
-        end
-
-        own = board_contents.adjacency_sources_for(player_order)
-        adjacent = own.flat_map { |r, c|
-          board_contents.neighbors_where(r, c) { |nr, nc| all_valid.include?([ nr, nc ]) }
-        }.uniq
-
-        adjacent.any? ? adjacent : all_valid
+        board_contents.adjacency_sources_for(player_order).flat_map do |r, c|
+          board_contents.neighbors_where(r, c) do |nr, nc|
+            board_contents.available_for_building?(nr, nc) && BUILDABLE_TERRAIN.include?(board_contents.terrain_at(nr, nc))
+          end
+        end.uniq
       end
     end
   end

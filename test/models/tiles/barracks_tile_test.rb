@@ -34,11 +34,10 @@ class Tiles::BarracksTileTest < ActiveSupport::TestCase
     assert_equal [], destinations
   end
 
-  test "valid_destinations includes all buildable hexes when warrior in supply and no own settlements" do
+  test "valid_destinations is empty when warrior in supply and no own settlements" do
     state = BoardState.new
     destinations = tile.valid_destinations(board_contents: with_terrain(state, grass_board), player_order: 0, supply: { "warrior" => 1 })
-    assert_includes destinations, [ 0, 0 ]
-    assert_includes destinations, [ 5, 5 ]
+    assert_empty destinations
   end
 
   test "valid_destinations excludes occupied hexes when placing" do
@@ -68,7 +67,7 @@ class Tiles::BarracksTileTest < ActiveSupport::TestCase
     assert_not_includes destinations, [ 0, 0 ]
   end
 
-  test "valid_destinations falls back to all buildable when no adjacent empty hex exists" do
+  test "valid_destinations never waives adjacency when placing" do
     state = BoardState.new
     # Surround settlement with warriors/settlements so no adjacent empty hex
     state.place_settlement(0, 0, 0)
@@ -77,7 +76,7 @@ class Tiles::BarracksTileTest < ActiveSupport::TestCase
     # [0,0] even row neighbors: [0,-1],[0,1],[-1,-1],[-1,0],[1,-1],[1,0]
     # in-bounds: [0,1] and [1,0] — both occupied
     destinations = tile.valid_destinations(board_contents: with_terrain(state, grass_board), player_order: 0, supply: { "warrior" => 1 })
-    assert_includes destinations, [ 5, 5 ]
+    assert_empty destinations
   end
 
   # valid_destinations: removal candidates (own warriors on board)
@@ -98,6 +97,7 @@ class Tiles::BarracksTileTest < ActiveSupport::TestCase
   # activatable?
   test "activatable? is true when warrior in supply" do
     state = BoardState.new
+    state.place_settlement(5, 5, 0)
     assert tile.activatable?(player_order: 0, board_contents: with_terrain(state, grass_board), supply: { "warrior" => 1 })
   end
 

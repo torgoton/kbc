@@ -27,6 +27,7 @@ class Tiles::LighthouseTileTest < ActiveSupport::TestCase
 
   test "activatable? is true when ship in supply" do
     state = BoardState.new
+    state.place_settlement(5, 5, 0)
     assert tile.activatable?(player_order: 0, board_contents: with_terrain(state, all_water_board), supply: { "ship" => 1 })
   end
 
@@ -55,7 +56,7 @@ class Tiles::LighthouseTileTest < ActiveSupport::TestCase
     assert_not_includes destinations, [ 0, 0 ]
   end
 
-  test "valid_destinations (placement) falls back to all water when no adjacent water" do
+  test "valid_destinations never waives adjacency when placing" do
     land_neighbors = BoardState.new.neighbors(5, 5)
     terrain = {}
     20.times { |r| 20.times { |c| terrain[[ r, c ]] = "W" } }
@@ -63,7 +64,7 @@ class Tiles::LighthouseTileTest < ActiveSupport::TestCase
     state = BoardState.new
     state.place_settlement(5, 5, 0)
     destinations = tile.valid_destinations(board_contents: with_terrain(state, BoardStub.new(terrain)), player_order: 0, supply: { "ship" => 1 })
-    assert_includes destinations, [ 0, 0 ]
+    assert_empty destinations
   end
 
   test "valid_destinations (placement) excludes occupied water hexes" do
