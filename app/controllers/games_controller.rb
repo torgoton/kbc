@@ -11,13 +11,18 @@ class GamesController < ApplicationController
 
   def new
     @game = Game.new
+    @defaults = Current.user.game_defaults
   end
 
   def create
     @game = Game.new(create_game_params)
     if @game.realtime? && (error = realtime_create_error)
       @game.errors.add(:base, error)
-      return render :new, status: :unprocessable_content
+      return render_new_with_errors
+    end
+    if (refuser = refused_invitee)
+      @game.errors.add(:base, "#{refuser.handle} isn't accepting invitations")
+      return render_new_with_errors
     end
     @game.add_player(Current.user)
     respond_to do |format|
@@ -27,7 +32,7 @@ class GamesController < ApplicationController
         format.html { redirect_to dashboard_path, notice: "Game created" }
         format.json { render :show, status: :created, location: @game }
       else
-        format.html { render :new, status: :unprocessable_content }
+        format.html { render_new_with_errors }
         format.json { render json: @game.errors, status: :unprocessable_content }
       end
     end
@@ -338,6 +343,12 @@ class GamesController < ApplicationController
     Rails.logger.info("[PERF-game] game_id=#{@game&.id} action=#{@game_action_name} stage=#{stage} duration_ms=#{duration_ms}")
   end
 
+  # Re-show New Game with what was submitted.
+  def render_new_with_errors
+    @defaults = Current.user.game_defaults.merge(Game.defaults_from_params(params.fetch(:game, {})))
+    render :new, status: :unprocessable_content
+  end
+
   def action_params
     params.permit(:id, :build_row, :build_col)
   end
@@ -350,22 +361,17 @@ class GamesController < ApplicationController
       realtime: speed == "realtime",
       speed: speed == "realtime" ? nil : speed,
       invited_user_id: invitee_id(game.permit(:invited_user_id)[:invited_user_id]),
-      options: create_options(game.fetch(:options, {}))
+      options: Game.sanitize_options(game.fetch(:options, {}))
     }
   end
 
-  # Only an approved user other than the opener can be invited; anything else means an open table.
+  # A blank, unknown or own id means an open table; see refused_invitee for real players who can't be invited.
   def invitee_id(raw)
-    User.where(approved: true).where.not(id: Current.user.id).find_by(id: raw)&.id
+    User.invitable.where.not(id: Current.user.id).find_by(id: raw)&.id
   end
 
-  def create_options(raw)
-    allowed = Game::EXPANSIONS.select { |_, e| e[:enabled] }.keys
-    expansions = Array(raw.permit(expansions: [])[:expansions]) & allowed
-    options = { "expansions" => expansions }
-    options["nomads_sword"] = raw[:nomads_sword] == "1" if expansions.include?("nomads")
-    options["temple"] = raw[:temple] if expansions.include?("marshlands") && Game::TEMPLE_CHOICES.include?(raw[:temple])
-    options["decree"] = raw[:decree] if Game::DECREES.key?(raw[:decree]) || raw[:decree] == Game::RANDOM_DECREE
-    options
+  def refused_invitee
+    user = User.where.not(id: Current.user.id).find_by(id: params.dig(:game, :invited_user_id))
+    user unless user.nil? || User.invitable.exists?(user.id)
   end
 end

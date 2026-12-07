@@ -1,0 +1,44 @@
+#profile-account dl {
+  display: grid;
+  grid-template-columns: max-content auto;
+  gap: 0.25rem 1rem;
+  dd { margin: 0; }
+}
+
+.save-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.save-error { color: #ff8a80; font-weight: bold; }
+
+.save-ok {
+  font-weight: bold;
+  animation: save-fade 4s forwards;
+}
+
+@keyframes save-fade {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.rating-chart {
+  display: block;
+  width: 100%;
+  max-width: 50rem;
+  margin: 1rem auto 0;
+  font-size: 12px;
+  text { fill: var(--clr-ds-text); }
+  .axis-title, .last { font-weight: bold; }
+  .grid { stroke: var(--clr-ds-text); stroke-opacity: 0.18; }
+  polyline { fill: none; stroke: var(--clr-ds-link); stroke-width: 2; stroke-linejoin: round; }
+  circle { fill: var(--clr-ds-link); stroke: transparent; stroke-width: 10; }
+}
+
+#profile-stats table {
+  margin: 0 auto;
+  border-collapse: collapse;
+  th, td { border: 1px solid black; padding: 0.25rem 0.75rem; }
+}

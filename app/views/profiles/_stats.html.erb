@@ -1,0 +1,19 @@
+<table>
+  <thead>
+    <tr><th>Rating</th><th>Peak</th><th>Games</th><th>Wins</th><th>Win %</th><th>Avg Score</th><th>Form</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><%= user.rating %></td>
+      <td><%= user.peak_rating %></td>
+      <td><%= user.completed_games.count %></td>
+      <td><%= user.games_won_count %></td>
+      <td><%= user.win_percentage %>%</td>
+      <td><%= user.average_score || "—" %></td>
+      <td><%= user.recent_form.presence || "—" %></td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Rating History</h3>
+<%= rating_chart(user.rating_history) %>

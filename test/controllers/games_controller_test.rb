@@ -1257,6 +1257,17 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     get dashboard_url
     assert_select "#dashboard-waiting-games .invite-badge", text: /Invitation from Paula/
   end
+
+  test "inviting someone who opted out creates no table and says why" do
+    users(:paula).update!(preferences: { "allow_invites" => false })
+    assert_no_difference "Game.count" do
+      post games_url, params: { game: { speed: "", invited_user_id: users(:paula).id } }
+    end
+    assert_response :unprocessable_content
+    assert_match "Paula isn&#39;t accepting invitations", response.body
+    get new_game_url
+    assert_select "#game_invited_user_id option[value=?]", users(:paula).id.to_s, count: 0
+  end
 end
 
 class GamesControllerUnauthenticatedTest < ActionDispatch::IntegrationTest

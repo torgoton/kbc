@@ -1,0 +1,4 @@
+<%= form_with url: game_defaults_profile_path, method: :patch, data: save_status_data do %>
+  <%= render "games/option_fields", defaults: defaults %>
+  <%= render "save_bar", section: "defaults", button: "Save" %>
+<% end %>

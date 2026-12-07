@@ -10,6 +10,7 @@
 #  handle            :string           not null
 #  last_seen_at      :datetime
 #  password_digest   :string           not null
+#  preferences       :jsonb            not null
 #  rating            :integer          default(1500), not null
 #  created_at        :datetime         not null
 #  updated_at        :datetime         not null
@@ -32,6 +33,19 @@ class User < ApplicationRecord
   validates :email_address, presence: true
   validates :handle, presence: true, uniqueness: true
   validates :password, presence: true, on: :create
+
+  # Settings live in the preferences jsonb; a missing key means the default.
+  scope :invitable, -> { where(approved: true).where("preferences->>'allow_invites' IS DISTINCT FROM 'false'") }
+
+  def allow_invites? = preferences["allow_invites"] != false
+  def appear_offline? = preferences["appear_offline"] == true
+  def confirm_end_turn? = preferences["confirm_end_turn"] == true
+
+  def game_defaults
+    { "speed" => "", "decree" => Game::RANDOM_DECREE }
+      .merge(Game::DEFAULT_OPTIONS)
+      .merge(preferences.fetch("game_defaults", {}))
+  end
 
   def my_games
     games.where(state: [ "playing", "waiting" ]).order(realtime: :desc, created_at: :asc, id: :asc)
@@ -93,12 +107,20 @@ class User < ApplicationRecord
     completed_games.includes(:game_players).first(count).map { |game| game.winners.any? { |gp| gp.user_id == id } ? "W" : "L" }.join
   end
 
+  # My rating after each rated game, oldest first.
+  def rating_history
+    game_players.where.not(rating_after: nil).joins(:game)
+      .order(Arel.sql("COALESCE(games.completed_at, games.updated_at), games.id"))
+      .pluck(:rating_after)
+  end
+
   def rated_games_count
     game_players.where.not(rating_after: nil).count
   end
 
+  # What others are shown. Delivery decisions use Presence.online? directly.
   def online?
-    Presence.online?(id, "site")
+    !appear_offline? && Presence.online?(id, "site")
   end
 
   private

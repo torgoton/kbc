@@ -103,6 +103,12 @@ Rails.application.routes.draw do
   get "credits", to: "credits#index"
   get "statistics", to: "statistics#index"
 
+  resource :profile, only: :show do
+    patch :settings
+    patch :game_defaults
+    patch :password
+  end
+
   get "admin", to: "admin/dashboard#index"
 
   namespace :admin do
