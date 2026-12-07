@@ -446,7 +446,7 @@ class Game < ApplicationRecord
   # The dashboard line for a started game: what was actually drawn, not what the table chose.
   def setup_label
     tiles = moves.find_by(action: "populate_boards")&.payload&.fetch("tiles")
-    tiles = Array(tiles).map { |t| t["klass"].delete_suffix("Tile").titleize }.uniq.sort
+    tiles = Array(tiles).map { |t| t["klass"].delete_suffix("Tile").titleize }.uniq
     [
       "Tiles: #{tiles.join(', ')}",
       "Goals: #{Array(goals).map(&:titleize).join(', ')}",
