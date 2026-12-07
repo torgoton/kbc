@@ -14,6 +14,7 @@ class GamesController < ApplicationController
   def new
     @game = Game.new
     @defaults = Current.user.game_defaults
+    prefill_rematch if params[:rematch]
   end
 
   def create
@@ -375,6 +376,22 @@ class GamesController < ApplicationController
 
     duration_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at) * 1000).round
     Rails.logger.info("[PERF-game] game_id=#{@game&.id} action=#{@game_action_name} stage=#{stage} duration_ms=#{duration_ms}")
+  end
+
+  # The Rematch link in the "game ended" email: same opponent and options, nothing created yet.
+  def prefill_rematch
+    previous = Current.user.games.find_by(id: params[:rematch])
+    opponent = previous && previous.players.where.not(id: Current.user.id).first
+    return unless opponent
+
+    @defaults = @defaults.merge(previous.options.slice("expansions", "nomads_sword", "temple")).merge(
+      "speed" => previous.realtime? ? "realtime" : previous.speed.to_s,
+      "decree" => previous.options["decree"].to_s)
+    if User.invitable.exists?(opponent.id)
+      @game.invited_user = opponent
+    else
+      flash.now[:alert] = "#{opponent.handle} isn't accepting invitations"
+    end
   end
 
   # Re-show New Game with what was submitted.

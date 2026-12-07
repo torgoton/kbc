@@ -1328,6 +1328,29 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     get dashboard_url
     assert_select "a[href=?]", game_path(games(:chris_waiting_game))
   end
+
+  test "rematch pre-fills opponent and options and creates nothing" do
+    game = games(:game2player)
+    game.update!(speed: "blitz", options: { "expansions" => [ "harvest" ] })
+    assert_no_difference("Game.count") { get new_game_url(rematch: game.id) }
+    assert_select "#game_invited_user_id option[selected][value=?]", users(:paula).id.to_s
+    assert_select "select#game_speed option[selected][value=blitz]"
+    assert_select "#game_options_expansions_harvest[checked]"
+    assert_select "#game_options_expansions_nomads[checked]", count: 0
+    assert_select "select#game_options_decree option[selected][value='']"
+  end
+
+  test "rematch of someone else's game is an ordinary new game" do
+    get new_game_url(rematch: games(:paula_jules_game).id)
+    assert_response :success
+    assert_select "#game_invited_user_id option[selected][value=?]", users(:paula).id.to_s, count: 0
+  end
+
+  test "rematch says when the opponent no longer takes invites" do
+    users(:paula).update!(preferences: { "allow_invites" => false })
+    get new_game_url(rematch: games(:game2player).id)
+    assert_match "Paula isn&#39;t accepting invitations", response.body
+  end
 end
 
 class GamesControllerUnauthenticatedTest < ActionDispatch::IntegrationTest
