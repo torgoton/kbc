@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# How long ago was the last move made in production?
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+ruby='t = Move.maximum(:created_at); puts t ? ActionController::Base.helpers.time_ago_in_words(t) + %q( ago) : %q(no moves yet)'
+bin/kamal app exec --reuse -q "bin/rails runner '$ruby'" | grep .
