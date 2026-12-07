@@ -64,7 +64,7 @@
 #                     rails_direct_uploads POST   /rails/active_storage/direct_uploads(.:format)                                                    active_storage/direct_uploads#create
 
 Rails.application.routes.draw do
-  resources :users, only: [ :new, :create, :show ] do
+  resources :users, only: [ :new, :create ] do
     collection do
       get :unapproved
     end
@@ -117,7 +117,7 @@ Rails.application.routes.draw do
     resources :announcements do
       member { patch :toggle_pin }
     end
-    resources :users, only: [ :update ]
+    resources :users, only: [ :show, :update ]
   end
 
   resources :announcements, only: [ :index ]

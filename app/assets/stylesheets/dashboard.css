@@ -55,3 +55,10 @@
   border: 1px solid black;
   padding: 0.25rem 0.75rem;
 }
+
+#admin-users {
+  table { border-collapse: collapse; }
+  th, td { border: 1px solid black; padding: 0.25rem 0.75rem; }
+  td:first-child { text-align: center; }
+  form { margin: 0; }
+}

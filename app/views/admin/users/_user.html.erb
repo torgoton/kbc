@@ -9,5 +9,5 @@
   </td>
   <td><%= user.created_at.strftime("%Y-%m-%d") %></td>
   <td><%= user.email_address %></td>
-  <td><%= user.handle %></td>
+  <td><%= link_to user.handle, admin_user_path(user) %></td>
 </tr>
