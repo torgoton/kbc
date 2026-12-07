@@ -9,6 +9,13 @@ export default class extends Controller {
 
   saving() { this.show("Saving…") }
 
+  // Never leave a password sitting in the form after it has been changed. (Not form.reset():
+  // that would also wipe the status <output>.)
+  done(event) {
+    if (!event.detail.success) return
+    this.element.querySelectorAll("input[type=password]").forEach(input => input.value = "")
+  }
+
   // Anything but a Turbo Stream (error page, sign-in redirect) must not replace the page.
   check(event) {
     const type = event.detail.fetchResponse.contentType || ""

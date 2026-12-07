@@ -86,4 +86,27 @@ class ProfilesControllerTest < ActionDispatch::IntegrationTest
     get new_game_url
     assert_select "select#game_speed option[selected][value=realtime]", count: 0
   end
+
+  def change_password(current:, new:, confirm: new)
+    patch password_profile_url, params: { current_password: current, password: new, password_confirmation: confirm }, as: :turbo_stream
+  end
+
+  test "rejects a bad password change and keeps the old password" do
+    [ [ "wrong", "newsecret", "newsecret" ], [ "password", "", "" ], [ "password", "newsecret", "other" ], [ "password", "a" * 73, "a" * 73 ] ].each do |current, new, confirm|
+      change_password(current:, new:, confirm:)
+      assert_response :unprocessable_content
+      assert_match "✗", response.body
+      assert users(:chris).reload.authenticate("password")
+    end
+  end
+
+  test "changes the password and signs out other sessions only" do
+    other = users(:chris).sessions.create!
+    change_password(current: "password", new: "newsecret")
+    assert_match "✓ Saved", response.body
+    assert users(:chris).reload.authenticate("newsecret")
+    assert_not Session.exists?(other.id)
+    get profile_url
+    assert_response :success
+  end
 end

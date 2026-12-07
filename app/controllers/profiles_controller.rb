@@ -3,6 +3,9 @@
 class ProfilesController < ApplicationController
   FLAGS = %i[allow_invites appear_offline confirm_end_turn].freeze
 
+  rate_limit to: 10, within: 3.minutes, only: :password,
+    with: -> { save_status("password", "Too many attempts. Try again later.") }
+
   def show
     @user = Current.user
     @defaults = Current.user.game_defaults
@@ -19,7 +22,22 @@ class ProfilesController < ApplicationController
     save_preferences("defaults", "game_defaults" => Game.defaults_from_params(params.fetch(:game, {})))
   end
 
+  def password
+    error = change_password
+    Current.user.sessions.where.not(id: Current.session.id).destroy_all unless error
+    save_status("password", error)
+  end
+
   private
+
+  # The reason the change was refused, or nil once it is done.
+  def change_password
+    return "Current password is wrong" unless Current.user.authenticate(params[:current_password].to_s)
+    # has_secure_password silently ignores "", which would look like success.
+    return "New password can't be blank" if params[:password].blank?
+    changed = Current.user.update(password: params[:password].to_s, password_confirmation: params[:password_confirmation].to_s)
+    Current.user.errors.full_messages.to_sentence unless changed
+  end
 
   def save_preferences(section, changes)
     saved = Current.user.update(preferences: Current.user.preferences.merge(changes))
