@@ -308,7 +308,7 @@ class GamePlayerTest < ActiveSupport::TestCase
 
     @gp.resign!(message: "Chris ran out of time", deliberate: false)
 
-    assert game.moves.exists?(action: "resign", deliberate: false)
+    assert_nil game.moves.find_by!(action: "resign", deliberate: false).game_player
   end
 
   test "owed_temple_pieces does not consume stored due pieces, however often it is asked" do

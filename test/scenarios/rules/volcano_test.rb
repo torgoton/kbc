@@ -124,6 +124,14 @@ class VolcanoScenarioTest < ActiveSupport::TestCase
     assert_equal({ "type" => "volcano", "remaining" => 1 }, s.phase)
   end
 
+  test "the Volcano round log entry belongs to no player" do
+    s = scenario
+    place(s, 0, [ 1, 1 ])
+    s.finish_final_round
+
+    assert_nil s.game.moves.find_by!(action: "begin_volcano_round").game_player
+  end
+
   test "removing a piece forfeits a tile whose location it was next to" do
     s = scenario
     place(s, 0, [ 1, 1 ])

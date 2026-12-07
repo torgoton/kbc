@@ -810,7 +810,7 @@ class TurnEngine
       action: "begin_volcano_round",
       deliberate: false,
       reversible: false,
-      game_player: game_player,
+      game_player: nil,
       message: "Volcano"
     )
     @game.current_player = first
@@ -841,7 +841,7 @@ class TurnEngine
       action: "end_game",
       deliberate: false,
       reversible: false,
-      game_player: game_player,
+      game_player: nil,
       message: "Game over!"
     )
     @game.save
@@ -861,7 +861,7 @@ class TurnEngine
       action: "begin_silo_round",
       deliberate: false,
       reversible: false,
-      game_player: game_player,
+      game_player: nil,
       message: "Silo round"
     )
     @game.current_player = first
@@ -1119,8 +1119,8 @@ class TurnEngine
     end
   end
 
-  def log_canoe(message, game_player = nil)
-    record_move(action: "canoe_log", deliberate: false, reversible: false, message: message, game_player: game_player)
+  def log_canoe(message)
+    record_move(action: "canoe_log", deliberate: false, reversible: false, message: message, game_player: nil)
   end
 
   # Logs the start of Canoe reactions and each player who will not react, and why.
@@ -1131,7 +1131,7 @@ class TurnEngine
       next if holders.include?(gp.order)
       handle = gp.player.handle
       has_tile = (gp.tiles || []).any? { |t| t["klass"] == "CanoeTile" }
-      log_canoe(has_tile ? "#{handle} cannot build with the Canoe" : "#{handle} has no Canoe tile", gp)
+      log_canoe(has_tile ? "#{handle} cannot build with the Canoe" : "#{handle} has no Canoe tile")
     end
   end
 
