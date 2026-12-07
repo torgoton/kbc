@@ -23,3 +23,22 @@
   0%, 70% { opacity: 1; }
   100% { opacity: 0; }
 }
+
+.rating-chart {
+  display: block;
+  width: 100%;
+  max-width: 50rem;
+  margin: 1rem auto 0;
+  font-size: 12px;
+  text { fill: var(--clr-ds-text); }
+  .axis-title, .last { font-weight: bold; }
+  .grid { stroke: var(--clr-ds-text); stroke-opacity: 0.18; }
+  polyline { fill: none; stroke: var(--clr-ds-link); stroke-width: 2; stroke-linejoin: round; }
+  circle { fill: var(--clr-ds-link); stroke: transparent; stroke-width: 10; }
+}
+
+#profile-stats table {
+  margin: 0 auto;
+  border-collapse: collapse;
+  th, td { border: 1px solid black; padding: 0.25rem 0.75rem; }
+}

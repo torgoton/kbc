@@ -107,6 +107,13 @@ class User < ApplicationRecord
     completed_games.includes(:game_players).first(count).map { |game| game.winners.any? { |gp| gp.user_id == id } ? "W" : "L" }.join
   end
 
+  # My rating after each rated game, oldest first.
+  def rating_history
+    game_players.where.not(rating_after: nil).joins(:game)
+      .order(Arel.sql("COALESCE(games.completed_at, games.updated_at), games.id"))
+      .pluck(:rating_after)
+  end
+
   def rated_games_count
     game_players.where.not(rating_after: nil).count
   end

@@ -20,6 +20,12 @@ class ProfilesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".hamburger-menu li:first-child a[href=?]", profile_path, "Profile"
   end
 
+  test "shows the stats row and rating history" do
+    get profile_url
+    assert_select "#profile-stats th", "Peak"
+    assert_select "#profile-stats svg, #profile-stats p"
+  end
+
   test "saves settings without redirecting" do
     patch settings_profile_url, params: { settings: { allow_invites: "0", appear_offline: "1", confirm_end_turn: "1" } }, as: :turbo_stream
     assert_response :success

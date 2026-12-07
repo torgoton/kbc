@@ -169,4 +169,15 @@ class UserTest < ActiveSupport::TestCase
     assert Presence.online?(paula.id, "site")
     assert paula.on_dashboard?
   end
+
+  test "rating history follows completion order, including games with no completed_at" do
+    chris = users(:chris)
+    chris.game_players.update_all(rating_after: nil)
+    [ [ 1520, 1.day.ago ], [ 1490, nil ], [ 1505, 3.days.ago ] ].each do |rating, done|
+      g = Game.create!(state: "completed", completed_at: done)
+      g.game_players.create!(player: chris, rating_after: rating)
+      g.update_columns(updated_at: 2.days.ago) if done.nil?
+    end
+    assert_equal [ 1505, 1490, 1520 ], chris.rating_history
+  end
 end
