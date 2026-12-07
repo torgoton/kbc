@@ -1,0 +1,16 @@
+<% content_for :title, "KBC Player: #{@user.handle}" %>
+<div class="dashboard-box">
+  <h1><%= @user.handle %></h1>
+  <%= link_to "Admin", admin_path %>
+
+  <%= render "profiles/account", user: @user %>
+
+  <div id="profile-stats" class="dashboard-section">
+    <h2>Player Statistics</h2>
+    <%= render "profiles/stats", user: @user %>
+  </div>
+
+  <div id="profile-completed-games" class="dashboard-section">
+    <%= render "profiles/completed_games", games: @completed_games %>
+  </div>
+</div>
