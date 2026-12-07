@@ -108,6 +108,7 @@ Rails.application.routes.draw do
     patch :settings
     patch :game_defaults
     patch :password
+    post :test_notification
   end
 
   get "admin", to: "admin/dashboard#index"

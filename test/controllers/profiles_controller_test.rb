@@ -3,6 +3,8 @@ require "turbo/broadcastable/test_helper"
 
 class ProfilesControllerTest < ActionDispatch::IntegrationTest
   include Turbo::Broadcastable::TestHelper
+  include ActionMailer::TestHelper
+  include ActiveJob::TestHelper
 
   setup do
     @vapid = ENV["VAPID_PUBLIC_KEY"]
@@ -194,5 +196,19 @@ class ProfilesControllerTest < ActionDispatch::IntegrationTest
   test "logging out removes this device's push choices" do
     save_notifications(push: DEVICE.merge(events: [ "chat" ]))
     assert_difference("PushSubscription.count", -1) { delete session_url }
+  end
+
+  test "send test uses the saved channels, push to this device only" do
+    post test_notification_profile_url, as: :turbo_stream
+    assert_match "Turn on a notification and save first", response.body
+
+    users(:chris).sessions.create!.create_push_subscription!(**DEVICE.merge(endpoint: "https://web.push.apple.com/other"), events: [ "chat" ])
+    save_notifications(email: [ "chat" ], push: DEVICE.merge(events: [ "chat" ]))
+    assert_enqueued_emails(1) do
+      assert_enqueued_jobs(1, only: PushNotificationJob) { post test_notification_profile_url, as: :turbo_stream }
+    end
+    assert_match "✓ Test sent", response.body
+    get profile_url
+    assert_select "form[action=?]", test_notification_profile_path
   end
 end

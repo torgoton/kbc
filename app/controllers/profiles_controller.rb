@@ -5,6 +5,8 @@ class ProfilesController < ApplicationController
 
   rate_limit to: 10, within: 3.minutes, only: :password,
     with: -> { save_status("password", "Too many attempts. Try again later.") }
+  rate_limit to: 5, within: 10.minutes, only: :test_notification, name: "test_notification",
+    with: -> { save_status("test", "Too many tests. Try again later.") }
 
   def show
     @user = Current.user
@@ -19,6 +21,19 @@ class ProfilesController < ApplicationController
     error = saved ? save_push_choices : Current.user.errors.full_messages.to_sentence
     save_status("settings", error)
     PresenceBroadcaster.broadcast(Current.user, "site") if Current.user.appear_offline? != was_offline
+  end
+
+  def test_notification
+    subscription = Current.session.push_subscription
+    email = Current.user.preferences.fetch("email_events", []).any?
+    return save_status("test", "Turn on a notification and save first") unless subscription || email
+
+    if subscription
+      PushNotificationJob.perform_later(subscription.id,
+        { "title" => "KBC test", "body" => "Notifications are working.", "url" => profile_path, "suppress_if_visible" => false })
+    end
+    NotificationsMailer.with(user_id: Current.user.id).test_message.deliver_later if email
+    save_status("test", success: "✓ Test sent")
   end
 
   def game_defaults
@@ -71,8 +86,8 @@ class ProfilesController < ApplicationController
     save_status(section, (Current.user.errors.full_messages.to_sentence unless saved))
   end
 
-  def save_status(section, error = nil)
-    message = helpers.tag.span(error ? "✗ #{error}" : "✓ Saved", class: error ? "save-error" : "save-ok")
+  def save_status(section, error = nil, success: "✓ Saved")
+    message = helpers.tag.span(error ? "✗ #{error}" : success, class: error ? "save-error" : "save-ok")
     render turbo_stream: turbo_stream.update("#{section}-status", message),
       status: error ? :unprocessable_content : :ok
   end

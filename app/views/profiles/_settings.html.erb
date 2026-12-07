@@ -10,3 +10,8 @@
   <%= render "notifications", user: user %>
   <%= render "save_bar", section: "settings", button: "Save" %>
 <% end %>
+
+<%# Its own form (forms can't nest); it tests what has been saved. %>
+<%= form_with url: test_notification_profile_path, data: save_status_data(action: "turbo:submit-start->save-status#saving turbo:before-fetch-response->save-status#check turbo:fetch-request-error->save-status#failed") do %>
+  <%= render "save_bar", section: "test", button: "Send test" %>
+<% end %>
