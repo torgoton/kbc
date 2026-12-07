@@ -11,7 +11,7 @@
     </div>
   <% end %>
 
-  <%= render "games/option_fields", defaults: defaults %>
+  <%= render "games/option_fields", defaults: defaults, limit_realtime: true %>
 
   <div>
     <label for="game_invited_user_id">Invite a player</label>

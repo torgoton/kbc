@@ -109,4 +109,14 @@ class ProfilesControllerTest < ActionDispatch::IntegrationTest
     get profile_url
     assert_response :success
   end
+
+  test "the table limit does not hide or lose a saved Real Time default on the profile" do
+    users(:chris).update!(preferences: { "game_defaults" => { "speed" => "realtime" } })
+    User::REALTIME_TABLE_LIMIT.times do
+      Game.create!(state: "waiting", realtime: true).players << users(:chris)
+    end
+    get profile_url
+    assert_select "select#game_speed option[selected][value=realtime]"
+    assert_select "select#game_speed option[value=realtime][disabled]", count: 0
+  end
 end

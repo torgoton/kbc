@@ -1,7 +1,8 @@
-<%# Speed and expansion choices, shared by New Game and the profile's defaults. Local: defaults. %>
+<%# Speed and expansion choices, shared by New Game and the profile's defaults.
+    Locals: defaults; limit_realtime (New Game only: the table limit must not rewrite a saved default). %>
   <div>
     <label for="game_speed">Speed</label>
-    <% realtime_full = Current.user.realtime_table_limit_reached? %>
+    <% realtime_full = local_assigns[:limit_realtime] && Current.user.realtime_table_limit_reached? %>
     <%= select_tag "game[speed]", options_for_select([
           [ "Untimed", "" ],
           [ "Real Time — both of you online now, no clock", "realtime" ],
