@@ -41,7 +41,7 @@ module Tiles
         cluster = Set.new([ [ row, col ] ] + neighbors)
         neighbors.any? do |nr, nc|
           board_contents.neighbors(nr, nc).any? do |or_, oc|
-            !cluster.include?([ or_, oc ]) && board_contents.settlements_for(player_order).include?([ or_, oc ])
+            !cluster.include?([ or_, oc ]) && board_contents.adjacency_sources_for(player_order).include?([ or_, oc ])
           end
         end
       end

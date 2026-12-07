@@ -16,7 +16,7 @@ module Tiles
         return [] if board_contents.scouts_for(player_order).size >= SCOUTS
         board_contents.adjacency_sources_for(player_order).flat_map do |row, col|
           board_contents.neighbors_where(row, col) do |nr, nc|
-            board_contents.empty?(nr, nc) && SCOUT_TERRAINS.include?(board_contents.terrain_at(nr, nc))
+            board_contents.available_for_building?(nr, nc) && SCOUT_TERRAINS.include?(board_contents.terrain_at(nr, nc))
           end
         end.uniq
       end

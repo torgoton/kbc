@@ -22,8 +22,11 @@ class AmbassadorsShepherdsMeeplesScenarioTest < ActiveSupport::TestCase
     assert_equal "L", s.terrain_at(BARRACKS_HEX) # section 13's Barracks location hex
     assert_equal cfg[:terrain], s.terrain_at(cfg[:spot])
 
-    # Opponent fills every same-terrain neighbor: no empty same-terrain hex, and an adjacent opponent.
-    same = s.neighbors(cfg[:spot]).select { |n| s.terrain_at(n) == cfg[:terrain] }
+    # Own settlement to place next to; opponent fills the other same-terrain neighbors: no empty
+    # same-terrain hex, and an adjacent opponent.
+    own, *others = s.neighbors(cfg[:spot]).sort_by { |n| s.terrain_at(n) == cfg[:terrain] ? 1 : 0 }
+    s.place_settlement(0, at: own)
+    same = others.select { |n| s.terrain_at(n) == cfg[:terrain] }
     same.each { |n| s.place_settlement(1, at: n) }
     cfg[:give].call(s)
     s.give_tile(0, cfg[:tile], from: BARRACKS_HEX)

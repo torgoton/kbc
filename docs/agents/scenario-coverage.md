@@ -59,7 +59,7 @@ All Tier-1 (board-derived, no `TurnEngine` callback).
 | WagonTile | ✅ | `tiles/meeple_movement_contract_test.rb` | relocate, pickup, forfeit, 3-step budget |
 | LighthouseTile | ✅ | `tiles/meeple_movement_contract_test.rb` | same contract as wagon |
 | Nomad::ResettlementTile | ✅ | `tiles/resettlement_movement_test.rb`, `rules/forfeit_test.rb`, `rules/undo_round_trip_test.rb` | stepped settlement move, forfeit-prefers-used, undo round trip |
-| BarracksTile | ✅ | `tiles/barracks_tile_test.rb` | place warrior (adjacent-first/anywhere fallback), remove placed warrior, `activatable?` |
+| BarracksTile | ✅ | `tiles/barracks_tile_test.rb` | place warrior (adjacent only), remove placed warrior, `activatable?` |
 | PaddockTile | ✅ | `tiles/paddock_tile_test.rb` | 2-hex straight-line settlement jump (`STRAIGHT_LINES`), `activatable?` |
 | BarnTile | ✅ | `tiles/barn_tile_test.rb` | moves a settlement to played-terrain hex, adjacent-first/anywhere fallback |
 | CaravanTile | ✅ | `tiles/caravan_tile_test.rb` | moves a settlement as far as possible along a straight line until blocked, `activatable?` |
