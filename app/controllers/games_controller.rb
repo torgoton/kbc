@@ -283,7 +283,8 @@ class GamesController < ApplicationController
       claimant = game.game_players.find_by(player: Current.user)
       flagged_player.resign!(
         message: "#{flagged_player.player.handle} ran out of time — #{claimant.player.handle} claimed victory",
-        deliberate: true
+        deliberate: true,
+        by: claimant
       )
     end
     redirect_to game_path(game)

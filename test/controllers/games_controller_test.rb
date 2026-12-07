@@ -946,7 +946,7 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to game_path(game)
     assert current.reload.resigned?
     assert_equal "completed", game.reload.state
-    assert game.moves.exists?(action: "resign")
+    assert_equal opponent, game.moves.find_by!(action: "resign").game_player, "logged in the claimant's color"
   end
 
   test "POST claim_victory does nothing when the current player is not flagged" do

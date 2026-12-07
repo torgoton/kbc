@@ -343,13 +343,13 @@ class GamePlayer < ApplicationRecord
   # game sweep job. deliberate: true for a player's own resignation or an
   # opponent's claim; false when it's a consequence of the sweep job noticing
   # an abandoned clock, not a direct action by anyone.
-  def resign!(message:, deliberate:)
+  def resign!(message:, deliberate:, by: self)
     return if resigned?
     update!(resigned_at: Time.current)
     game.move_count += 1
     game.moves.create!(
       order: game.move_count,
-      game_player: self,
+      game_player: (by if deliberate), # the timeout sweep's resignation is nobody's act
       action: "resign",
       message: message,
       deliberate: deliberate,

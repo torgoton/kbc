@@ -124,14 +124,14 @@ class CanoeTest < ActiveSupport::TestCase
     assert_equal @chris, @game.current_player
   end
 
-  test "begin and end entries belong to no player; each choice belongs to the player making it" do
+  test "begin, end and cannot-react entries belong to no player; each choice belongs to the player making it" do
     @chris.update!(tiles: [])
     empty_the_location
     engine.confirm_canoe
     reload
     log = -> { @game.moves.where(action: %w[canoe_log skip_canoe]).order(:order).map { |m| [ m.message, m.game_player ] } }
 
-    assert_equal [ [ "Canoe reactions begin", nil ], [ "#{@chris.player.handle} has no Canoe tile", @chris ] ], log.call
+    assert_equal [ [ "Canoe reactions begin", nil ], [ "#{@chris.player.handle} has no Canoe tile", nil ] ], log.call
     skip
 
     assert_equal [ [ "#{@paula.player.handle} declines to build", @paula ], [ "Canoe reactions end", nil ] ], log.call.last(2)

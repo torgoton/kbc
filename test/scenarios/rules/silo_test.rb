@@ -31,6 +31,18 @@ class SiloScenarioTest < ActiveSupport::TestCase
     assert_equal({ "type" => "silo", "silo" => 1, "of" => 1 }, s.phase)
   end
 
+  test "the Silo round and Game over log entries belong to no player" do
+    s = scenario
+    s.place_settlement(0, at: SILO_NEIGHBOURS[0])
+    s.finish_final_round
+    s.silo_choice("skip")
+    s.end_turn
+
+    %w[begin_silo_round end_game].each do |action|
+      assert_nil s.game.moves.find_by!(action:).game_player, action
+    end
+  end
+
   test "the game ends as before when nobody has a Silo" do
     s = scenario
 
