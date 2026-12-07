@@ -1,0 +1,18 @@
+<% content_for :title, "KBC Profile" %>
+<div class="dashboard-box">
+  <h1>Profile</h1>
+
+  <div id="profile-account" class="dashboard-section">
+    <h2>Account</h2>
+    <dl>
+      <dt>Handle</dt><dd><%= @user.handle %></dd>
+      <dt>Email</dt><dd><%= @user.email_address %></dd>
+      <dt>Member since</dt><dd><%= @user.created_at.to_date.to_fs(:long) %></dd>
+    </dl>
+  </div>
+
+  <div id="profile-settings" class="dashboard-section">
+    <h2>My Settings</h2>
+    <%= render "settings", user: @user %>
+  </div>
+</div>

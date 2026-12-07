@@ -1,0 +1,11 @@
+<%= form_with url: settings_profile_path, method: :patch, scope: :settings, data: save_status_data do |form| %>
+  <% { allow_invites: "Allow other players to invite me",
+       appear_offline: "Appear offline",
+       confirm_end_turn: "Confirm end turn" }.each do |key, label| %>
+    <div>
+      <%= form.check_box key, checked: user.public_send("#{key}?") %>
+      <%= form.label key, label %>
+    </div>
+  <% end %>
+  <%= render "save_bar", section: "settings", button: "Save" %>
+<% end %>
