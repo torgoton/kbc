@@ -1269,4 +1269,15 @@ class GamesControllerUnauthenticatedTest < ActionDispatch::IntegrationTest
     post action_game_url(games(:game2player)), params: { build_row: 0, build_col: 0 }
     assert_redirected_to new_session_path
   end
+
+  test "inviting someone who opted out creates no table and says why" do
+    users(:paula).update!(preferences: { "allow_invites" => false })
+    assert_no_difference "Game.count" do
+      post games_url, params: { game: { speed: "", invited_user_id: users(:paula).id } }
+    end
+    assert_response :unprocessable_content
+    assert_match "Paula isn&#39;t accepting invitations", response.body
+    get new_game_url
+    assert_select "#game_invited_user_id option[value=?]", users(:paula).id.to_s, count: 0
+  end
 end

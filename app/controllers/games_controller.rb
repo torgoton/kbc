@@ -20,6 +20,10 @@ class GamesController < ApplicationController
       @game.errors.add(:base, error)
       return render_new_with_errors
     end
+    if (refuser = refused_invitee)
+      @game.errors.add(:base, "#{refuser.handle} isn't accepting invitations")
+      return render_new_with_errors
+    end
     @game.add_player(Current.user)
     respond_to do |format|
       if @game.save
@@ -361,8 +365,13 @@ class GamesController < ApplicationController
     }
   end
 
-  # Only an approved user other than the opener can be invited; anything else means an open table.
+  # A blank, unknown or own id means an open table; see refused_invitee for real players who can't be invited.
   def invitee_id(raw)
-    User.where(approved: true).where.not(id: Current.user.id).find_by(id: raw)&.id
+    User.invitable.where.not(id: Current.user.id).find_by(id: raw)&.id
+  end
+
+  def refused_invitee
+    user = User.where.not(id: Current.user.id).find_by(id: params.dig(:game, :invited_user_id))
+    user unless user.nil? || User.invitable.exists?(user.id)
   end
 end
