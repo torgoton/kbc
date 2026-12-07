@@ -1,0 +1,5 @@
+<%= yield %>
+--
+Manage notifications: <%= profile_url %>
+<% if @unsubscribe_token %>Unsubscribe: <%= unsubscribe_url(token: @unsubscribe_token) %>
+<% end %>

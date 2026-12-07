@@ -1,0 +1,4 @@
+<h1 style="margin:0 0 8px;font-size:24px">New message</h1>
+<p style="margin:0 0 20px"><%= @message.game_player.player.handle %> says:</p>
+<p style="background:#f4f1e8;border-radius:8px;padding:12px;margin:0 0 20px">“<%= @message.body %>”</p>
+<%= email_button "Reply", game_url(@message.game_id) %>

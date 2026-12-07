@@ -1,0 +1,4 @@
+<h1 style="margin:0 0 8px;font-size:24px">Your turn</h1>
+<p style="margin:0 0 20px"><%= @opponent.handle %> has finished. The board is yours.</p>
+<%= email_scores(@game, @game.live_scores) %>
+<%= email_button "Take your turn", game_url(@game) %>

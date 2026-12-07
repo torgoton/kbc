@@ -1,0 +1,5 @@
+<h1 style="margin:0 0 8px;font-size:24px"><%= { "won" => "You won!", "lost" => "You lost", "draw" => "It's a draw" }.fetch(@result) %></h1>
+<p style="margin:0 0 20px"><%= rating_change(@me) || "Game #{@game.id} against #{@opponent.handle} is over." %></p>
+<%= email_scores(@game, @game.scores) %>
+<%= email_button "Rematch", new_game_url(rematch: @game.id) %>
+<%= email_button "See final position", game_url(@game), primary: false %>

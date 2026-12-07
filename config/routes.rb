@@ -124,6 +124,7 @@ Rails.application.routes.draw do
   get "hidden/icons", to: "hidden#icons"
 
   resource :session
+  resource :unsubscribe, only: [ :show, :create ]
   resources :passwords, param: :token
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
