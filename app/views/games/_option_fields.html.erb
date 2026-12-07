@@ -56,6 +56,6 @@
       <% end %>
     <label for="game_options_decree">The Emperor's Choice</label>
     <%= select_tag "game[options][decree]",
-          options_for_select([ [ "None", "" ], [ "Random", "random" ] ] + Game::DECREES.map { |key, d| [ d[:label], key ] }.sort_by(&:first), defaults["decree"]),
+          options_for_select([ [ "None", "" ] ] + Game::RANDOM_DECREES.map { |key, d| [ d[:label], key ] } + Game::DECREES.map { |key, d| [ d[:label], key ] }.sort_by(&:first), defaults["decree"]),
           id: "game_options_decree" %>
   </fieldset>

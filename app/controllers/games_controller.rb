@@ -334,6 +334,11 @@ class GamesController < ApplicationController
   end
 
   def game_options_message
+    no_decree = "Decree: None" unless @game.options["decree"]
+    [ speed_message, @game.options_label, no_decree ].compact.join(" · ")
+  end
+
+  def speed_message
     return "Untimed" unless @game.timed?
     speed = Game::SPEEDS.fetch(@game.speed)
     "#{@game.speed.capitalize} (#{speed[:bank_ms] / 60_000} min + #{speed[:increment_ms] / 1_000} s/turn)"

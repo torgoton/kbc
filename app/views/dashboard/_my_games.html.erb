@@ -19,7 +19,7 @@
         <% end %>
       </span>
     <% end %>
-    <div class="game-options"><%= game.options_label %></div>
+    <div class="game-options"><%= game.playing? ? game.setup_label : game.options_label %></div>
     <% if game.invited_user %>
       <div class="game-options">Invited: <%= game.invited_user.handle %></div>
     <% end %>

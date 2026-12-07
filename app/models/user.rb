@@ -45,7 +45,7 @@ class User < ApplicationRecord
   def email?(event) = preferences.fetch("email_events", []).include?(event)
 
   def game_defaults
-    { "speed" => "", "decree" => Game::RANDOM_DECREE }
+    { "speed" => "", "decree" => "sometimes" }
       .merge(Game::DEFAULT_OPTIONS)
       .merge(preferences.fetch("game_defaults", {}))
   end

@@ -29,6 +29,8 @@ class GameOptionsTest < ActiveSupport::TestCase
     assert_equal "Expansions: None · Decree: Native Soil", Game.new(options: { "decree" => "native_soil" }).options_label
     assert_equal "Expansions: Crossroads", Game.new(options: { "expansions" => %w[crossroads], "decree" => "bogus" }).options_label
     assert_equal "Expansions: None · Decree: Random", Game.new(options: { "decree" => "random" }).options_label
+    assert_equal "Expansions: None · Decree: Sometimes (50%)", Game.new(options: { "decree" => "sometimes" }).options_label
+    assert_equal "Expansions: None · Decree: Usually (80%)", Game.new(options: { "decree" => "usually" }).options_label
   end
 
   test "expansions_label lists included expansions or None" do

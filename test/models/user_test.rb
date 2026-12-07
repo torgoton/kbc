@@ -145,7 +145,7 @@ class UserTest < ActiveSupport::TestCase
     assert u.allow_invites?
     assert_not u.appear_offline?
     assert_not u.confirm_end_turn?
-    assert_equal({ "speed" => "", "decree" => "random", "expansions" => Game::EXPANSIONS.keys,
+    assert_equal({ "speed" => "", "decree" => "sometimes", "expansions" => Game::EXPANSIONS.keys,
                    "nomads_sword" => true, "temple" => "allowed" }, u.game_defaults)
   end
 
