@@ -141,6 +141,12 @@ class Game < ApplicationRecord
 
   attr_accessor :board
 
+  # Every way the turn can pass ends in a current_player change. Remembered on save and sent on
+  # commit, because saved_change_to_* only describes the last save of a transaction.
+  after_save { @turn_passed = true if saved_change_to_current_player_id? }
+  after_commit :notify_turn
+  after_rollback { @turn_passed = false }
+
   after_find do |_game|
     update(state: "waiting") unless state
   end
@@ -463,6 +469,7 @@ class Game < ApplicationRecord
       Rating.new(self).apply!
     end
     log_game_results
+    Notifier.game_ended(self)
     chat_messages.create!(body: "Game ended.")
     broadcast_game_update
     broadcast_end_game
@@ -748,6 +755,12 @@ class Game < ApplicationRecord
   end
 
   private
+
+  def notify_turn
+    return unless @turn_passed
+    @turn_passed = false
+    Notifier.your_turn(self) if playing? && current_player
+  end
 
   def log_game_results
     ordered = game_players.order(:order).to_a

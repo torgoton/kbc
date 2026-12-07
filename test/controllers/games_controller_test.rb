@@ -3,6 +3,8 @@ require "turbo/broadcastable/test_helper"
 
 class GamesControllerTest < ActionDispatch::IntegrationTest
   include Turbo::Broadcastable::TestHelper
+  include ActionMailer::TestHelper
+  include ActiveJob::TestHelper
 
   setup do
     post session_url, params: { email_address: "chris@example.com", password: "password" }
@@ -1350,6 +1352,13 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     users(:paula).update!(preferences: { "allow_invites" => false })
     get new_game_url(rematch: games(:game2player).id)
     assert_match "Paula isn&#39;t accepting invitations", response.body
+  end
+
+  test "creating an invitation and declining one send their emails" do
+    users(:paula).update!(preferences: { "email_events" => %w[invited declined] })
+    assert_enqueued_emails(1) { post games_url, params: { game: { speed: "", invited_user_id: users(:paula).id } } }
+    invite = paula_opens(invited_user: users(:chris))
+    assert_enqueued_emails(1) { post decline_game_url(invite) }
   end
 end
 

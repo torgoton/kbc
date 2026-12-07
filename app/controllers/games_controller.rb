@@ -31,6 +31,7 @@ class GamesController < ApplicationController
     respond_to do |format|
       if @game.save
         log_table_opened
+        Notifier.invited(@game)
         @game.broadcast_dashboard_update
         format.html { redirect_to dashboard_path, notice: "Game created" }
         format.json { render :show, status: :created, location: @game }
@@ -114,12 +115,14 @@ class GamesController < ApplicationController
   def decline
     game = Game.find_by(id: params[:id])
     return table_gone if game.nil?
+    owner = nil
     declined = game.with_lock do
-      game.game_players.load # still needed for the dashboards once destroyed
+      owner = game.opener # loads game_players, still needed for the dashboards once destroyed
       game.waiting? && game.invited_user_id == Current.user.id && game.destroy
     end
     return table_gone unless declined
     game.broadcast_dashboard_update
+    Notifier.declined(owner, Current.user.handle)
     redirect_to dashboard_path, notice: "Invitation declined"
   rescue ActiveRecord::RecordNotFound
     table_gone

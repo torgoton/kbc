@@ -26,6 +26,7 @@ class ChatMessage < ApplicationRecord
   validates :body, presence: true, length: { maximum: 500 }
 
   after_create_commit :broadcast
+  after_create_commit -> { Notifier.chat(self) }
 
   private
 
