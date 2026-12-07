@@ -37,6 +37,8 @@ env:
     - DATABASE_URL
     - RAILS_MASTER_KEY
     - SMTP_PASSWORD
+    - VAPID_PRIVATE_KEY
+    - VAPID_PUBLIC_KEY
   clear:
     APP_HOST: kbc.chrisschumann.dev
     MAIL_FROM: kbc@mail.chrisschumann.dev
@@ -45,6 +47,7 @@ env:
     SMTP_PORT: 587
     SMTP_USERNAME: resend
     SMTP_DOMAIN: mail.chrisschumann.dev
+    VAPID_SUBJECT: https://kbc.chrisschumann.dev
 
     # Run the Solid Queue Supervisor inside the web server's Puma process to do jobs.
     # When you start using multiple servers, you should split out job processing to a dedicated machine.

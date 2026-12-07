@@ -5,7 +5,28 @@ class ProfilesControllerTest < ActionDispatch::IntegrationTest
   include Turbo::Broadcastable::TestHelper
 
   setup do
+    @vapid = ENV["VAPID_PUBLIC_KEY"]
+    ENV["VAPID_PUBLIC_KEY"] = "BPublicKey="
     post session_url, params: { email_address: "chris@example.com", password: "password" }
+  end
+
+  teardown { ENV["VAPID_PUBLIC_KEY"] = @vapid }
+
+  test "push boxes are wired to the browser, and disabled when the server has no keys" do
+    get profile_url
+    assert_select "[data-controller=push][data-push-key-value=BPublicKey]"
+    ENV["VAPID_PUBLIC_KEY"] = nil
+    get profile_url
+    assert_select "input[name='push[events][]'][value=chat][disabled]"
+    assert_select "input[name='push[endpoint]']", count: 0
+  end
+
+  test "the service worker is served to signed-out browsers too" do
+    delete session_url
+    get "/service-worker"
+    assert_response :success
+    assert_match "showNotification", response.body
+    assert_match "javascript", response.media_type
   end
 
   test "profile requires sign in" do
