@@ -5,6 +5,7 @@ class ProfilesController < ApplicationController
 
   def show
     @user = Current.user
+    @defaults = Current.user.game_defaults
   end
 
   def settings
@@ -12,6 +13,10 @@ class ProfilesController < ApplicationController
     was_offline = Current.user.appear_offline?
     save_preferences("settings", flags)
     PresenceBroadcaster.broadcast(Current.user, "site") if Current.user.appear_offline? != was_offline
+  end
+
+  def game_defaults
+    save_preferences("defaults", "game_defaults" => Game.defaults_from_params(params.fetch(:game, {})))
   end
 
   private

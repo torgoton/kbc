@@ -11,6 +11,11 @@
     </dl>
   </div>
 
+  <div id="profile-defaults" class="dashboard-section">
+    <h2>My Default Game Options</h2>
+    <%= render "game_defaults", defaults: @defaults %>
+  </div>
+
   <div id="profile-settings" class="dashboard-section">
     <h2>My Settings</h2>
     <%= render "settings", user: @user %>

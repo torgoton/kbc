@@ -11,30 +11,7 @@
     </div>
   <% end %>
 
-  <div>
-    <label for="game_speed">Speed</label>
-    <%= form.select :speed, [
-      [ "Untimed", "" ],
-      [ "Real Time — both of you online now, no clock", "realtime" ],
-      [ "Blitz — 5 min + 30 s/turn", "blitz" ],
-      [ "Normal — 10 min + 60 s/turn", "normal" ]
-    ], disabled: ("realtime" if Current.user.realtime_table_limit_reached?) %>
-    <button type="button" onclick="this.nextElementSibling.showModal()" aria-label="What is a timed game?">?</button>
-    <dialog>
-      <h3>Timed games</h3>
-      <p>Each player gets a time bank that only drains on their own turn, plus a small increment credited each time they end their turn (Fischer clock) — so slow play only costs the slow player.</p>
-      <p>Your clock doesn't start until your first move of the game; think as long as you like before that.</p>
-      <p>If your bank runs out, you're <strong>flagged</strong>: any opponent can claim victory right away. If nobody does and the game goes quiet for 10 more minutes, you're auto-resigned — but as long as either player keeps making moves, that won't happen.</p>
-      <p>Unstarted and abandoned timed tables are cleaned up automatically after a period of inactivity; untimed and Real Time tables are never removed.</p>
-      <p>If you open a timed table and leave, the game will be cleaned up with no penalty to you. If you open a timed table and make a move, your clock starts and you must play to avoid being flagged.</p>
-      <p><strong>Real Time</strong> tables have no clock. They are listed only while you are on the dashboard, so an opponent can sit down right away; if you leave the dashboard the table is hidden until you return. It stays until someone joins or you cancel it, and you can have up to <%= User::REALTIME_TABLE_LIMIT %> unstarted Real Time tables at once.</p>
-      <p>In short: timed games are for players who want to play quickly, and untimed games are for players who want to play slowly.</p>
-      <%# No <form method="dialog"> here: it would nest inside the game form,
-          nested forms are invalid HTML, and the parser drops the inner tag —
-          making Close submit the game form. Plain type="button" instead. %>
-      <button type="button" onclick="this.closest('dialog').close()">Close</button>
-    </dialog>
-  </div>
+  <%= render "games/option_fields", defaults: defaults %>
 
   <div>
     <label for="game_invited_user_id">Invite a player</label>
@@ -42,38 +19,6 @@
           [ [ "Anyone (open table)", "" ] ] + User.where(approved: true).where.not(id: Current.user.id).order(:handle).map { |u| [ "#{'● ' if u.online?}#{u.handle} (#{rating_badge(u)})", u.id ] } %>
     <small>Only the invited player will see the table.</small>
   </div>
-
-  <fieldset>
-    <legend>Expansions</legend>
-    <label><input type="checkbox" checked disabled> Base game</label><br>
-      <% Game::EXPANSIONS.each do |key, exp| %>
-        <label>
-          <%= check_box_tag "game[options][expansions][]", key, exp[:enabled] && Game::DEFAULT_OPTIONS["expansions"].include?(key),
-                disabled: !exp[:enabled], id: "game_options_expansions_#{key}",
-                onchange: { "nomads" => "document.getElementById('game_options_nomads_sword').disabled = !this.checked",
-                            "marshlands" => "document.querySelectorAll('input[name=\\'game[options][temple]\\']').forEach(r => r.disabled = !this.checked)" }[key] %>
-          <%= exp[:label] %>
-        </label><br>
-        <% if key == "nomads" %>
-          <label style="margin-left: 1.5em">
-            <%= hidden_field_tag "game[options][nomads_sword]", "0", id: nil %>
-            <%= check_box_tag "game[options][nomads_sword]", "1", true, id: "game_options_nomads_sword" %>
-            Include Sword
-          </label><br>
-        <% end %>
-        <% if key == "marshlands" %>
-          <span style="margin-left: 1.5em">Temple:
-            <% Game::TEMPLE_CHOICES.each do |choice| %>
-              <label><%= radio_button_tag "game[options][temple]", choice, choice == Game::DEFAULT_OPTIONS["temple"], disabled: !Game::DEFAULT_OPTIONS["expansions"].include?("marshlands"), id: "game_options_temple_#{choice}" %> <%= choice.capitalize %></label>
-            <% end %>
-          </span><br>
-        <% end %>
-      <% end %>
-    <label for="game_options_decree">The Emperor's Choice</label>
-    <%= select_tag "game[options][decree]",
-          options_for_select([ [ "None", "" ], [ "Random", "random" ] ] + Game::DECREES.map { |key, d| [ d[:label], key ] }.sort_by(&:first), "random"),
-          id: "game_options_decree" %>
-  </fieldset>
 
   <div>
     <%= form.submit %>

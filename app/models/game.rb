@@ -109,6 +109,24 @@ class Game < ApplicationRecord
     "temple" => "allowed"
   }.freeze
 
+  # The expansion options a New Game or profile form submitted, keeping only known values.
+  def self.sanitize_options(raw)
+    allowed = EXPANSIONS.select { |_, e| e[:enabled] }.keys
+    expansions = Array(raw.permit(expansions: [])[:expansions]) & allowed
+    options = { "expansions" => expansions }
+    options["nomads_sword"] = raw[:nomads_sword] == "1" if expansions.include?("nomads")
+    options["temple"] = raw[:temple] if expansions.include?("marshlands") && TEMPLE_CHOICES.include?(raw[:temple])
+    options["decree"] = raw[:decree] if DECREES.key?(raw[:decree]) || raw[:decree] == RANDOM_DECREE
+    options
+  end
+
+  # A form's game params in the shape of User#game_defaults ("" = untimed / no decree).
+  def self.defaults_from_params(game_params)
+    speed = game_params[:speed].to_s
+    options = sanitize_options(game_params.fetch(:options, {}))
+    options.merge("speed" => speed == "realtime" || SPEEDS.key?(speed) ? speed : "", "decree" => options["decree"].to_s)
+  end
+
   has_many :game_players, dependent: :destroy
   has_many :players, through: :game_players, dependent: :delete_all
   has_many :moves, dependent: :destroy

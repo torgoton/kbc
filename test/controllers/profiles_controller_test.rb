@@ -43,4 +43,41 @@ class ProfilesControllerTest < ActionDispatch::IntegrationTest
     get game_url(game)
     assert_select "[data-turbo-confirm=?]", "End your turn?"
   end
+
+  test "saves game defaults, including decree None, and New Game pre-fills them" do
+    patch game_defaults_profile_url, params: { game: { speed: "blitz",
+      options: { expansions: [ "harvest" ], temple: "always", decree: "" } } }, as: :turbo_stream
+    assert_match "✓ Saved", response.body
+    get new_game_url
+    assert_select "select#game_speed option[selected][value=blitz]"
+    assert_select "#game_options_expansions_harvest[checked]"
+    assert_select "#game_options_expansions_nomads[checked]", count: 0
+    assert_select "#game_options_nomads_sword[disabled]"
+    assert_select "select#game_options_decree option[selected][value='']"
+  end
+
+  test "unknown default values are not stored" do
+    patch game_defaults_profile_url, params: { game: { speed: "warp",
+      options: { expansions: [ "bogus" ], temple: "sometimes", decree: "bogus" } } }, as: :turbo_stream
+    d = users(:chris).reload.game_defaults
+    assert_equal [ "", [], "allowed" ], d.values_at("speed", "expansions", "temple")
+    assert_equal "", d["decree"]
+  end
+
+  test "stale saved defaults still render New Game" do
+    users(:chris).update!(preferences: { "game_defaults" => { "expansions" => [ "gone" ], "decree" => "gone", "speed" => "gone" } })
+    get new_game_url
+    assert_response :success
+  end
+
+  test "a saved Real Time default falls back to Untimed at the table limit" do
+    users(:chris).update!(preferences: { "game_defaults" => { "speed" => "realtime" } })
+    get new_game_url
+    assert_select "select#game_speed option[selected][value=realtime]"
+    User::REALTIME_TABLE_LIMIT.times do
+      Game.create!(state: "waiting", realtime: true).players << users(:chris)
+    end
+    get new_game_url
+    assert_select "select#game_speed option[selected][value=realtime]", count: 0
+  end
 end
