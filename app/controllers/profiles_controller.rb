@@ -1,7 +1,7 @@
 # The signed-in player's own profile. Each form saves on its own and gets a Turbo Stream back
 # that fills its status line, so the page never reloads.
 class ProfilesController < ApplicationController
-  FLAGS = %i[allow_invites appear_offline confirm_end_turn].freeze
+  FLAGS = %i[allow_invites appear_offline].freeze
 
   rate_limit to: 10, within: 3.minutes, only: :password,
     with: -> { save_status("password", "Too many attempts. Try again later.") }
@@ -15,7 +15,10 @@ class ProfilesController < ApplicationController
   end
 
   def settings
-    changes = params.expect(settings: FLAGS).to_h.transform_values { |v| v == "1" }
+    changes = params.expect(settings: [ *FLAGS, :confirm_end_turn ]).to_h
+    confirm = changes.delete("confirm_end_turn")
+    changes.transform_values! { |v| v == "1" }
+    changes["confirm_end_turn"] = confirm if User::CONFIRM_END_TURN.key?(confirm)
     changes["email_events"] = chosen_events(params[:email_events]) if params.key?(:email_events)
     was_offline = Current.user.appear_offline?
     saved = Current.user.update(preferences: Current.user.preferences.merge(changes))

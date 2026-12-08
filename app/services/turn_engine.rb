@@ -509,6 +509,15 @@ class TurnEngine
       !@game.can_build_mandatory?(@game.current_player)
   end
 
+  # Tiles the current player would waste by ending the turn now. Outpost is only usable
+  # during a build, so it counts while there is something to undo.
+  def unspent_tile_count
+    return 0 unless @game.turn_phase.mandatory_build?
+    (@game.current_player.tiles || []).count do |tile|
+      tile["klass"] == "OutpostTile" ? !tile["used"] && undo_allowed? : tile_activatable?(tile)
+    end
+  end
+
   def outpost_activatable?(tile)
     return false if tile["used"] || plateau_pending?
     return false unless build_action?

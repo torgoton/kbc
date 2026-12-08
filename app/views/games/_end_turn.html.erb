@@ -13,8 +13,14 @@
   <%= button_to "End action", end_tile_action_game_path(game) %>
 <% elsif my_turn && engine.turn_endable? %>
   <%# my_player, not Current.user: this partial is also rendered by broadcasts %>
-  <%= button_to "End turn", end_turn_game_path(game),
-      data: { turbo_confirm: ("End your turn?" if my_player&.player&.confirm_end_turn?) } %>
+  <% setting = my_player&.player&.confirm_end_turn %>
+  <% unspent = %w[unspent always].include?(setting) ? engine.unspent_tile_count : 0 %>
+  <% message = if unspent.positive?
+       "End turn with #{pluralize(unspent, "unspent tile")}?"
+     elsif setting == "always"
+       "End your turn?"
+     end %>
+  <%= button_to "End turn", end_turn_game_path(game), data: { turbo_confirm: message } %>
 <% end %>
 <% if my_player && game.potential_claimant?(my_player.player) %>
   <div data-controller="claim-victory"<%= " hidden" unless game.claimable_by?(my_player.player) %>>

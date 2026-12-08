@@ -40,7 +40,18 @@ class User < ApplicationRecord
 
   def allow_invites? = preferences["allow_invites"] != false
   def appear_offline? = preferences["appear_offline"] == true
-  def confirm_end_turn? = preferences["confirm_end_turn"] == true
+
+  CONFIRM_END_TURN = { "never" => "Never", "unspent" => "Only with unspent tiles", "always" => "Always" }.freeze
+
+  # true/false are what the old checkbox saved.
+  def confirm_end_turn
+    case (saved = preferences["confirm_end_turn"])
+    when true then "always"
+    when false then "never"
+    else saved || "unspent"
+    end
+  end
+
 
   def email?(event) = preferences.fetch("email_events", []).include?(event)
 

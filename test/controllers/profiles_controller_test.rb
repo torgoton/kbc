@@ -69,11 +69,11 @@ class ProfilesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "saves settings without redirecting" do
-    patch settings_profile_url, params: { settings: { allow_invites: "0", appear_offline: "1", confirm_end_turn: "1" } }, as: :turbo_stream
+    patch settings_profile_url, params: { settings: { allow_invites: "0", appear_offline: "1", confirm_end_turn: "always" } }, as: :turbo_stream
     assert_response :success
     assert_match "✓ Saved", response.body
     u = users(:chris).reload
-    assert_equal [ false, true, true ], [ u.allow_invites?, u.appear_offline?, u.confirm_end_turn? ]
+    assert_equal [ false, true, "always" ], [ u.allow_invites?, u.appear_offline?, u.confirm_end_turn ]
   end
 
   test "changing appear offline updates my dot on other people's pages" do
@@ -82,14 +82,28 @@ class ProfilesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "End turn asks first only when the setting is on" do
+  test "End turn confirmation follows the setting and counts unspent tiles" do
     game = games(:game2player)
-    get game_url(game)
-    assert_select "form[action=?]", end_turn_game_path(game)
-    assert_select "[data-turbo-confirm=?]", "End your turn?", count: 0
-    users(:chris).update!(preferences: { "confirm_end_turn" => true })
-    get game_url(game)
-    assert_select "[data-turbo-confirm=?]", "End your turn?"
+    confirm = lambda do |setting|
+      users(:chris).update!(preferences: setting ? { "confirm_end_turn" => setting } : {})
+      get game_url(game)
+      assert_select "form[action=?]", end_turn_game_path(game)
+      css_select("[data-turbo-confirm]").map { |e| e["data-turbo-confirm"] }.grep(/\AEnd/)
+    end
+    assert_empty confirm.(nil)
+    assert_equal [ "End your turn?" ], confirm.("always")
+
+    cathedral = { "klass" => "CathedralTile", "used" => false }
+    game.current_player.update!(tiles: [ cathedral ])
+    assert_equal [ "End turn with 1 unspent tile?" ], confirm.(nil)
+    assert_empty confirm.("never")
+
+    # Outpost counts only while there is a move to undo.
+    game.current_player.update!(tiles: [ cathedral, { "klass" => "OutpostTile", "used" => false } ])
+    assert_equal [ "End turn with 1 unspent tile?" ], confirm.("always")
+    game.moves.create!(order: game.moves.maximum(:order).to_i + 1, game_player: game.current_player,
+                       action: "build", deliberate: true, reversible: true)
+    assert_equal [ "End turn with 2 unspent tiles?" ], confirm.("unspent")
   end
 
   test "saves game defaults, including decree None, and New Game pre-fills them" do
