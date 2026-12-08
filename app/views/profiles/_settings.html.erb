@@ -1,12 +1,15 @@
 <%= form_with url: settings_profile_path, method: :patch, scope: :settings, data: save_status_data do |form| %>
   <% { allow_invites: "Allow other players to invite me",
-       appear_offline: "Appear offline",
-       confirm_end_turn: "Confirm end turn" }.each do |key, label| %>
+       appear_offline: "Appear offline" }.each do |key, label| %>
     <div>
       <%= form.check_box key, checked: user.public_send("#{key}?") %>
       <%= form.label key, label %>
     </div>
   <% end %>
+  <div>
+    <%= form.label :confirm_end_turn, "Confirm end of turn" %>
+    <%= form.select :confirm_end_turn, User::CONFIRM_END_TURN.invert, selected: user.confirm_end_turn %>
+  </div>
   <%= render "notifications", user: user %>
   <%= render "save_bar", section: "settings", button: "Save" %>
 <% end %>

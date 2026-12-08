@@ -144,7 +144,11 @@ class UserTest < ActiveSupport::TestCase
     u = users(:chris)
     assert u.allow_invites?
     assert_not u.appear_offline?
-    assert_not u.confirm_end_turn?
+    assert_equal "unspent", u.confirm_end_turn
+    { true => "always", false => "never", "unspent" => "unspent" }.each do |saved, expected|
+      u.preferences = { "confirm_end_turn" => saved }
+      assert_equal expected, u.confirm_end_turn
+    end
     assert_equal({ "speed" => "", "decree" => "sometimes", "expansions" => Game::EXPANSIONS.keys,
                    "nomads_sword" => true, "temple" => "allowed" }, u.game_defaults)
   end
