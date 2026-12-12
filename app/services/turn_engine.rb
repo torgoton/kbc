@@ -693,6 +693,7 @@ class TurnEngine
                  "reshuffled" => reshuffled },
       message: "#{game_player.player.handle} ended their turn"
     )
+    log_turn_start(@game.current_player)
     max_order = @game.game_players.count - 1
     wrap_up = lambda do
       ActiveRecord::Base.transaction do
@@ -968,6 +969,11 @@ class TurnEngine
   # snapshot to deliberate moves so undo can restore it (ADR-0002). Also the
   # single place a timed player's clock_started_at gets stamped, on their
   # first deliberate move of the game: free thinking time before that.
+  def log_turn_start(game_player)
+    record_move(action: "turn_start", deliberate: false, reversible: false, game_player: nil, # system entry
+                payload: { "hand" => game_player.hand }, message: game_player.reveal_message)
+  end
+
   def record_move(action:, deliberate:, reversible:, message: nil, game_player: :current, from: nil, to: nil, payload: nil)
     mover = game_player == :current ? @game.current_player : game_player
     if deliberate && @game.timed? && mover&.clock_started_at.nil?

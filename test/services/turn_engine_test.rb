@@ -64,6 +64,20 @@ class TurnEngineTest < ActiveSupport::TestCase
     assert @game.current_player.reload.tiles.all? { |t| t["used"] == false }
   end
 
+  test "end_turn logs the next player's hand as a turn_start move" do
+    force_hand("G")
+    empty_hexes_of("G", 3).each { |spot| @engine.click(Coordinate.new(*spot)) }
+
+    @engine.end_turn
+    @game.reload
+
+    next_player = @game.current_player
+    move = @game.moves.where(action: "turn_start").order(:order).last
+    assert_nil move.game_player
+    assert_equal next_player.hand, move.payload["hand"]
+    assert_includes move.message, next_player.player.handle
+  end
+
   test "build_settlement returns 'No settlements left' when supply is exhausted" do
     force_hand("G")
     @game.current_player.update!(supply: { "settlements" => 0 })
