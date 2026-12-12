@@ -2,6 +2,7 @@ module Tiles
   class Bonus
     class CanoeBonusTile < Tiles::Bonus
       CREATOR = "Claude (placeholder icon)".freeze
+      ACTION_MESSAGE = "%{player} must build on a Water or Swamp hex".freeze
       DESCRIPTION = "Build 1 settlement on Water or Swamp (adjacent if possible).".freeze
       CLASS_DESCRIPTION = "Bonus Tile - Awarded with the 2nd Canoe. Selectable from the turn after you acquire it.".freeze
       TERRAINS = Tiles::Location::CanoeTile::TERRAINS

@@ -24,8 +24,8 @@ module Tiles
       end
 
       def action_message(player_handle:, terrain_names:, hand: nil)
-        terrain = hand
-        terrain ? "#{player_handle} must place a stone wall on a #{terrain_names[terrain]} hex" : "#{player_handle} must place a stone wall"
+        terrain = terrain_phrase(hand, terrain_names)
+        terrain ? "#{player_handle} must place a stone wall on a #{terrain} hex" : "#{player_handle} must place a stone wall"
       end
     end
   end

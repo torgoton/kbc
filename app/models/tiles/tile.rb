@@ -193,16 +193,23 @@ module Tiles
     # Subclasses override this (e.g. BarnTile returns hand, HarborTile returns "W").
     def move_terrain(hand:) = nil
 
-    # Human-readable description of what the player must do with this tile.
+    # Human-readable description of what the player must do with this tile. `hand` is the
+    # terrain(s) the card(s) allow: one once locked for the turn, else every held terrain.
+    # A tile with an ACTION_MESSAGE ("%{player} must ...") uses it verbatim.
     def action_message(player_handle:, terrain_names:, hand: nil)
+      return format(self.class::ACTION_MESSAGE, player: player_handle) if self.class.const_defined?(:ACTION_MESSAGE)
       if moves_settlement?
-        terrain = move_terrain(hand:)
+        terrain = terrain_phrase(move_terrain(hand:), terrain_names)
         msg = "#{player_handle} must move a settlement"
-        terrain ? "#{msg} to a #{terrain_names[terrain]} hex" : msg
+        terrain ? "#{msg} to a #{terrain} hex" : msg
       else
-        terrain = build_terrain || hand
-        terrain ? "#{player_handle} must build on a #{terrain_names[terrain]} hex" : "#{player_handle} must build"
+        terrain = terrain_phrase(build_terrain || hand, terrain_names)
+        terrain ? "#{player_handle} must build on a #{terrain} hex" : "#{player_handle} must build"
       end
+    end
+
+    def terrain_phrase(terrains, names)
+      Array(terrains).map { |t| names[t] }.presence&.to_sentence(two_words_connector: " or ", last_word_connector: ", or ")
     end
 
     def self.for_klass(name)

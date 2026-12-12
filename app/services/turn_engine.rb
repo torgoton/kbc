@@ -597,7 +597,8 @@ class TurnEngine
       hand_for_msg = if tile_for_msg.fort_tile?
         current_phase.fort_terrain
       else
-        @game.current_player.hand_terrains.first
+        player = @game.current_player
+        (ct = effective_terrain(player)) ? [ ct ] : player.hand_terrains
       end
       msg = tile_for_msg.action_message(
         player_handle: @game.current_player.player.handle,

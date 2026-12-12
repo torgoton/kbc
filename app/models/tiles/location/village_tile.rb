@@ -2,6 +2,7 @@ module Tiles
   class Location
     class VillageTile < Tiles::Location
       CREATOR = "Icon by Setitik pixel".freeze
+      ACTION_MESSAGE = "%{player} must build next to at least 3 of their settlements".freeze
       DESCRIPTION = "Build on an eligible hex adjacent to at least 3 of your settlements.".freeze
 
       def builds_settlement? = true
