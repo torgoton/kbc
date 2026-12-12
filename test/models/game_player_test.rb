@@ -317,4 +317,16 @@ class GamePlayerTest < ActiveSupport::TestCase
     2.times { assert_equal %w[settlement], gp.owed_temple_pieces }
     assert_equal 2, gp.temple_due
   end
+
+  test "reveal_message names the terrains of the hand" do
+    gp = GamePlayer.new(player: users(:chris))
+    handle = users(:chris).handle
+
+    gp.hand = %w[C]
+    assert_equal "#{handle} reveals a Canyon card", gp.reveal_message
+    gp.hand = %w[C D]
+    assert_equal "#{handle} reveals Canyon and Desert cards", gp.reveal_message
+    gp.hand = [ "C", "DB", "C" ]
+    assert_equal "#{handle} reveals Canyon, Desert / Swamp, and Canyon cards", gp.reveal_message
+  end
 end

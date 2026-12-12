@@ -24,6 +24,15 @@ class GameLifecycleTest < ActiveSupport::TestCase
       "board.content_at should return a tile object, not nil"
   end
 
+  test "start logs the first player's hand as a turn_start move" do
+    first = @game.current_player
+    move = @game.moves.find_by(action: "turn_start")
+
+    assert_nil move.game_player
+    assert_equal first.hand, move.payload["hand"]
+    assert_includes move.message, first.player.handle
+  end
+
   test "start returns false and leaves game in waiting when fewer than 2 players have joined" do
     game = Game.create!(state: "waiting")
     game.add_player(users(:chris))

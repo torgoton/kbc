@@ -1130,6 +1130,15 @@ class Game < ApplicationRecord
       deliberate: false,
       reversible: false
     )
+    self.move_count += 1
+    moves.build(
+      order: move_count,
+      action: "turn_start", # system entry: no game_player
+      payload: { "hand" => current_player.hand },
+      message: current_player.reveal_message,
+      deliberate: false,
+      reversible: false
+    )
   end
 
   def overall_location(board, row, col)
