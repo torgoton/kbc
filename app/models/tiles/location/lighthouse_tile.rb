@@ -2,6 +2,7 @@ module Tiles
   class Location
     class LighthouseTile < Tiles::Location
       CREATOR = "Icon by franc11s".freeze
+      ACTION_MESSAGE = "%{player} must place, move, or remove their ship".freeze
       DESCRIPTION = "Place adjacent to one of your settlements, move (up to 3 hexes), or remove your ship.".freeze
 
       def places_meeple? = true

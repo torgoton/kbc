@@ -2,6 +2,7 @@ module Tiles
   class Location
     class WatchtowerTile < Tiles::Location
       CREATOR = "Claude".freeze
+      ACTION_MESSAGE = "%{player} must build next to an opponent's settlement".freeze
       DESCRIPTION = "Build on a hex next to an opponent's settlement, adjacent to your settlements if possible.".freeze
 
       def builds_settlement? = true

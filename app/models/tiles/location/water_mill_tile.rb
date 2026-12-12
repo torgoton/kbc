@@ -2,6 +2,7 @@ module Tiles
   class Location
     class WaterMillTile < Tiles::Location
       CREATOR = "Claude".freeze
+      ACTION_MESSAGE = "%{player} must build next to water".freeze
       DESCRIPTION = "Build on a hex next to water, adjacent to your settlements if possible.".freeze
 
       def builds_settlement? = true

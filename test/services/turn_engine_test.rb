@@ -103,6 +103,45 @@ class TurnEngineTest < ActiveSupport::TestCase
     assert_match(/must build on a Desert hex/, @engine.turn_state)
   end
 
+  test "turn_state for a played-terrain tile lists every held terrain" do
+    @game.current_player.update!(hand: %w[G D])
+    @game.update!(current_action: { "type" => "barn", "klass" => "BarnTile" })
+
+    assert_match(/to a Grass or Desert hex/, TurnEngine.new(@game.reload).turn_state)
+  end
+
+  test "turn_state for a played-terrain tile names only the locked terrain" do
+    @game.current_player.update!(hand: %w[G D])
+    @game.update!(current_action: { "type" => "barn", "klass" => "BarnTile", "chosen_terrain" => "D" })
+
+    assert_match(/to a Desert hex\z/, TurnEngine.new(@game.reload).turn_state)
+  end
+
+  test "turn_state for a dual Grass / Swamp card lists both terrains until one is locked" do
+    @game.current_player.update!(hand: [ "GB" ])
+    @game.update!(current_action: { "type" => "oracle", "klass" => "OracleTile" })
+    assert_match(/on a Grass or Swamp hex\z/, TurnEngine.new(@game.reload).turn_state)
+
+    @game.update!(current_action: { "type" => "oracle", "klass" => "OracleTile", "chosen_terrain" => "B" })
+    assert_match(/on a Swamp hex\z/, TurnEngine.new(@game.reload).turn_state)
+  end
+
+  test "turn_state for a played-terrain tile includes Native Soil" do
+    game = Game.new(state: "waiting", options: { "decree" => "native_soil" })
+    game.add_player(users(:chris))
+    game.add_player(users(:paula))
+    game.save!
+    game.start
+    soil = game.reload.native_soil
+    other = (%w[C D F G T] - [ soil ]).first
+    game.current_player.update!(hand: [ other ])
+    game.update!(current_action: { "type" => "oracle", "klass" => "OracleTile" })
+
+    msg = TurnEngine.new(game.reload).turn_state
+    assert_includes msg, Boards::Board::TERRAIN_NAMES[soil]
+    assert_includes msg, Boards::Board::TERRAIN_NAMES[other]
+  end
+
   test "turn_state returns donation tile message for namespaced Nomad tile action" do
     @game.update!(current_action: { "type" => "donationdesert", "klass" => "DonationDesertTile", "remaining" => 3 })
 
