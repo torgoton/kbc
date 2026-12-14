@@ -19,7 +19,8 @@ production:
     database:
       writing: primary
   polling_interval: 0.5.seconds
-  message_retention: 1.day
+  # Messages only need to outlive a listener reconnect (~5 min, below); nothing replays them later.
+  message_retention: 1.hour
   # Default is one immediate retry, after which the listener thread exits silently
   # and live updates stop until restart. This rides out ~5 min of DB downtime.
   reconnect_attempts: [0, 1, 2, 5, 10, 30, 60, 60, 60, 60]
