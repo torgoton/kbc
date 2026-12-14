@@ -26,6 +26,7 @@ body.game-page {
     display: flex;
     flex-direction: column;
     height: 100vh;
+    height: 100dvh;
     overflow: hidden;
 }
 
@@ -52,6 +53,7 @@ main {
     overflow: hidden;
     position: relative;
     cursor: grab;
+    touch-action: none;
     width: calc(100% / var(--main-share)); /* all of #game-area: pan/zoom reaches the Island under the sidebars */
     --hex-row-height: 3.927cqw; /* board rows and the Mayor markers beside them */
 }
@@ -443,6 +445,35 @@ ul li .hex:hover .hex-bg {
 .hex:hover .tile-tooltip,
 .player-tile:hover .tile-tooltip {
     display: block;
+}
+
+.tile-popup {
+    background: #0d1f0d;
+    border: 1px solid var(--clr-g-link);
+    border-radius: 6px;
+    box-shadow: 0 0 12px rgba(204, 204, 0, 0.25), 0 4px 16px rgba(0,0,0,0.7);
+    color: var(--clr-g-text);
+    display: none;
+    font-size: 1rem;
+    left: 50%;
+    max-width: min(90vw, 360px);
+    padding: 10px 14px;
+    pointer-events: none;
+    position: fixed;
+    top: 12px;
+    transform: translateX(-50%);
+    z-index: 2000;
+}
+
+.tile-popup.show {
+    display: block;
+}
+
+@media (hover: none) {
+    .hex:hover .tile-tooltip,
+    .player-tile:hover .tile-tooltip {
+        display: none;
+    }
 }
 
 .hex.left .tile-tooltip {
@@ -1341,6 +1372,7 @@ button.temple-piece.selected {
     font-weight: 600;
     margin: 8px;
     height: calc(100vh - 2.5rem - 16px);
+    height: calc(100dvh - 2.5rem - 16px);
 }
 
 

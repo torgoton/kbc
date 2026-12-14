@@ -1,0 +1,13 @@
+# UAT: `bin/kamal deploy -d uat`. Merged over config/deploy.yml; same server, its own
+# containers (Kamal adds the destination to their names), host, database and storage.
+# Secrets: .kamal/secrets.uat, real values in gitignored .kamal/secrets.uat.local.
+proxy:
+  host: uat.kbc.chrisschumann.dev
+
+env:
+  clear:
+    APP_HOST: uat.kbc.chrisschumann.dev
+    VAPID_SUBJECT: https://uat.kbc.chrisschumann.dev
+
+volumes:
+  - "kbc_uat_storage:/rails/storage"

@@ -30,6 +30,15 @@ function prepForMove() {
   const actionEl = document.getElementById("current-action");
   if (!actionEl) return;
 
+  // A new non-mandatory action on my turn means I activated a tile: zoom back out to see the whole
+  // board. Not on others' turns, so watchers keep their pan/zoom.
+  const type = actionEl.dataset.type;
+  const myTurn = document.getElementById("my-turn-flag")?.dataset.myTurn === "true";
+  if (myTurn && type && type !== "mandatory" && type !== window.lastActionType) {
+    document.getElementById("board-viewport")?.dispatchEvent(new CustomEvent("board-fit"));
+  }
+  window.lastActionType = type;
+
   const buildable = JSON.parse(actionEl.dataset.buildable || "[]");
   buildable.forEach(([r, c]) => {
     document.getElementById(`map-cell-${r}-${c}`)?.classList.add("selectable");
@@ -147,56 +156,98 @@ function initBoardZoom() {
     applyTransform();
   });
 
-  let dragging = false, hasDragged = false, dragX = 0, dragY = 0;
+  // Zoom to newScale keeping viewport point (cx, cy) fixed.
+  function zoomAt(cx, cy, newScale) {
+    newScale = Math.max(minScale, Math.min(5, newScale));
+    const newTx = cx - (newScale / scale) * (cx - tx);
+    const newTy = cy - (newScale / scale) * (cy - ty);
+    [tx, ty] = clampTranslation(newTx, newTy, newScale);
+    scale = newScale;
+    applyTransform();
+  }
 
-  viewport.addEventListener("mousedown", (e) => {
-    if (e.button !== 0) return;
+  // Pointer events cover mouse, touch and pen. One pointer pans, two pinch-zoom.
+  const pointers = new Map();
+  let dragging = false, hasDragged = false, dragX = 0, dragY = 0, startX = 0, startY = 0;
+  let lastType = "mouse", pinchDist = 0;
+  const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+
+  viewport.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    lastType = e.pointerType;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) { pinchDist = spread(); hasDragged = true; return; }
     dragging = true;
     hasDragged = false;
-    dragX = e.clientX;
-    dragY = e.clientY;
-    viewport.classList.add("grabbing");
-    e.preventDefault();
+    dragX = startX = e.clientX;
+    dragY = startY = e.clientY;
+    if (e.pointerType === "mouse") {
+      viewport.classList.add("grabbing");
+      e.preventDefault();
+    }
   });
 
-  window.addEventListener("mousemove", (e) => {
+  window.addEventListener("pointermove", (e) => {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (pointers.size === 2) {
+      const d = spread();
+      const [a, b] = [...pointers.values()];
+      const rect = viewport.getBoundingClientRect();
+      if (pinchDist) zoomAt((a.x + b.x) / 2 - rect.left, (a.y + b.y) / 2 - rect.top, scale * d / pinchDist);
+      pinchDist = d;
+      return;
+    }
     if (!dragging) return;
     const dx = e.clientX - dragX;
     const dy = e.clientY - dragY;
     dragX = e.clientX;
     dragY = e.clientY;
-    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) hasDragged = true;
-    [tx, ty] = clampTranslation(tx + dx, ty + dy, scale);
-    applyTransform();
+    // Cumulative distance since pointerdown; touch gets more slack so a shaky tap is still a tap.
+    if (Math.hypot(e.clientX - startX, e.clientY - startY) > (e.pointerType === "touch" ? 8 : 2)) hasDragged = true;
+    if (hasDragged) {
+      [tx, ty] = clampTranslation(tx + dx, ty + dy, scale);
+      applyTransform();
+    }
   });
 
-  window.addEventListener("mouseup", () => {
+  const endPointer = (e) => {
+    pointers.delete(e.pointerId);
     dragging = false;
+    pinchDist = 0;
     viewport.classList.remove("grabbing");
-  });
+  };
+  window.addEventListener("pointerup", endPointer);
+  window.addEventListener("pointercancel", endPointer);
 
-  // Suppress hex clicks that are actually the end of a drag.
+  // Suppress hex clicks that are actually the end of a drag; on touch, a tap while fully
+  // zoomed out zooms in instead of placing a piece.
   // Capture phase ensures this runs before enableClicks()'s listener.
   viewport.addEventListener("click", (e) => {
     if (hasDragged) {
       e.stopPropagation();
       hasDragged = false;
+    } else if (lastType !== "mouse" && scale <= minScale + 0.001) {
+      e.stopPropagation();
+      const rect = viewport.getBoundingClientRect();
+      zoomAt(e.clientX - rect.left, e.clientY - rect.top, Math.min(5, minScale * 2.5));
     }
   }, true);
 
   viewport.addEventListener("wheel", (e) => {
     e.preventDefault();
     const rect = viewport.getBoundingClientRect();
-    const cx = e.clientX - rect.left;
-    const cy = e.clientY - rect.top;
-    const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
-    const newScale = Math.max(minScale, Math.min(5, scale * factor));
-    const newTx = cx - (newScale / scale) * (cx - tx);
-    const newTy = cy - (newScale / scale) * (cy - ty);
-    [tx, ty] = clampTranslation(newTx, newTy, newScale);
-    scale = newScale;
-    applyTransform();
+    zoomAt(e.clientX - rect.left, e.clientY - rect.top, scale * (e.deltaY < 0 ? 1.1 : 1 / 1.1));
   }, { passive: false });
+
+  // prepForMove asks for a reset when a tile is activated.
+  viewport.addEventListener("board-fit", () => {
+    board.style.transition = "transform 0.35s ease";
+    setTimeout(() => { board.style.transition = ""; }, 400);
+    fitBoard();
+  });
 
   fitBoard();
   // On first load (especially via Turbo nav), the sync fitBoard call above
@@ -251,3 +302,24 @@ initBoardZoom();
 if (!window.islandTabBound) { window.islandTabBound = true; initIslandTab(); }
 // set up sound triggers
 initSoundTriggers();
+
+// On touch there is no hover, so tapping a tile shows its rule text in a fixed popup (outside
+// #board, which is transformed). Purely additive: the tap still does its normal thing.
+function initTilePopup() {
+  const touch = matchMedia("(hover: none)");
+  let popup;
+  document.addEventListener("click", (e) => {
+    popup?.classList.remove("show");
+    if (!touch.matches) return;
+    const tip = e.target.closest(".hex, .player-tile")?.querySelector(".tile-tooltip");
+    if (!tip) return;
+    if (!popup) {
+      popup = document.createElement("div");
+      popup.className = "tile-popup";
+      document.body.appendChild(popup);
+    }
+    popup.innerHTML = tip.innerHTML;
+    popup.classList.add("show");
+  });
+}
+if (!window.tilePopupBound) { window.tilePopupBound = true; initTilePopup(); }
