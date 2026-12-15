@@ -1371,8 +1371,8 @@ button.temple-piece.selected {
     font-family: monospace;
     font-weight: 600;
     margin: 8px;
-    height: calc(100vh - 2.5rem - 16px);
-    height: calc(100dvh - 2.5rem - 16px);
+    min-height: 0; /* the grid row sets the height; scroll rather than clip the common area */
+    overflow-y: auto;
 }
 
 
