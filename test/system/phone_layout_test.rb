@@ -8,10 +8,6 @@ class PhoneLayoutTest < ApplicationSystemTestCase
     @chris = game_players(:chris)
   end
 
-  teardown do
-    page.driver.browser.manage.window.resize_to(1400, 1400)
-  end
-
   test "log and chat sit behind the toggle, which badges unread chat" do
     sign_in(email_address: "chris@example.com")
     assert_selector "h1", text: "Dashboard"
@@ -34,5 +30,18 @@ class PhoneLayoutTest < ApplicationSystemTestCase
 
     page.execute_script("document.getElementById('turn-state').click()") # a tap outside closes it
     assert_no_selector "#log-chat"
+  end
+
+  test "a touch tap on the score shows its breakdown in the popup" do
+    sign_in(email_address: "chris@example.com")
+    assert_selector "h1", text: "Dashboard"
+    visit game_path(@game)
+
+    # A real touch tap through CDP. Don't rely on (hover: none): some Android browsers report hover.
+    x, y = page.evaluate_script("(() => { const b = document.querySelector('.score-container').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()")
+    page.driver.browser.execute_cdp("Input.dispatchTouchEvent", type: "touchStart", touchPoints: [ { x:, y: } ])
+    page.driver.browser.execute_cdp("Input.dispatchTouchEvent", type: "touchEnd", touchPoints: [])
+
+    assert_selector ".tile-popup.show", text: "Total"
   end
 end

@@ -310,11 +310,14 @@ initSoundTriggers();
 // On touch there is no hover, so tapping a tile, goal or score shows its hover text in a fixed popup (outside
 // #board, which is transformed). Purely additive: the tap still does its normal thing.
 function initTilePopup() {
-  const touch = matchMedia("(hover: none)");
+  // Go by the tap itself, not (hover: none): some Android browsers claim to hover.
+  document.addEventListener("pointerdown", (e) => {
+    document.documentElement.classList.toggle("touch-input", e.pointerType !== "mouse");
+  }, true);
   let popup;
   document.addEventListener("click", (e) => {
     popup?.classList.remove("show");
-    if (!touch.matches) return;
+    if (!document.documentElement.classList.contains("touch-input")) return;
     const tip = e.target.closest(".hex, .player-tile")?.querySelector(".tile-tooltip") ||
       e.target.closest(".goal-item")?.querySelector(".goal-tooltip") ||
       e.target.closest(".score-container")?.querySelector(".score-breakdown");

@@ -45,6 +45,9 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     # Clear the cache before each test to ensure a clean state and to work around rate limiting.
     Rails.cache.clear
     Current.reset
+    # Some tests resize (announcements, phone layout); start each at full size so a short
+    # window doesn't trigger the phone layout.
+    page.driver.browser.manage.window.resize_to(1400, 1400)
   end
 
   teardown do

@@ -480,13 +480,11 @@ ul li .hex:hover .hex-bg {
     display: block;
 }
 
-@media (hover: none) {
-    .hex:hover .tile-tooltip,
-    .player-tile:hover .tile-tooltip,
-    .goal-item:hover .goal-tooltip,
-    .score-container:hover .score-breakdown {
-        display: none; /* tapping shows these in .tile-popup instead (gameboard.js) */
-    }
+.touch-input .hex:hover .tile-tooltip,
+.touch-input .player-tile:hover .tile-tooltip,
+.touch-input .goal-item:hover .goal-tooltip,
+.touch-input .score-container:hover .score-breakdown {
+    display: none; /* tapping shows these in .tile-popup instead (gameboard.js) */
 }
 
 .hex.left .tile-tooltip {
@@ -696,7 +694,7 @@ ul li .hex:hover .hex-bg {
     background-image: url("silver/castle.svg");
     background-repeat: no-repeat;
     background-size: 80%;
-    background-position: 5px 6px;
+    background-position: center;
 }
 
 .hex .terrain-capitolhex {
@@ -705,7 +703,7 @@ ul li .hex:hover .hex-bg {
     background-image: url("silver/capitol.svg");
     background-repeat: no-repeat;
     background-size: 80%;
-    background-position: 5px 6px;
+    background-position: center;
 }
 
 .hex .terrain-palacehex {
@@ -714,7 +712,7 @@ ul li .hex:hover .hex-bg {
     background-image: url("silver/palace.svg");
     background-repeat: no-repeat;
     background-size: 80%;
-    background-position: 5px 6px;
+    background-position: center;
 }
 
 .hex .terrain-silo {
@@ -723,7 +721,7 @@ ul li .hex:hover .hex-bg {
     background-image: url("silver/silo.svg");
     background-repeat: no-repeat;
     background-size: 80%;
-    background-position: 5px 6px;
+    background-position: center;
 }
 
 .hex .terrain-nomad {
@@ -731,7 +729,7 @@ ul li .hex:hover .hex-bg {
     inset: 0;
     background-image: url("silver/nomad.svg");
     background-size: 100%;
-    background-position: 1px 3px;
+    background-position: center;
 }
 
 .tile-container.barn {
@@ -2341,6 +2339,18 @@ section#log-chat {
     #players-area {
         padding-bottom: 5rem; /* scroll the last panel out from under the action buttons */
     }
+
+    /* Compact player panels. */
+    .handle { font-size: 1rem; }
+    .rating-badge { font-size: 0.7rem; }
+    .player-score, .settlement-count { font-size: 1.25rem; white-space: nowrap; }
+    .score-unit { font-size: 0.8rem; }
+    .player-spinner { width: 24px; transform-origin: 12px 12px; }
+    .first-player-marker img { width: 24px; }
+    .player-card { width: 40px; height: 40px; }
+    .settlement-icon, .warrior-icon { width: 24px; height: 26px; }
+    .player-tile { width: 36px; height: 36px; }
+    .undo-btn, .undo-dropdown-btn { font-size: 0.85rem; }
 
     /* Log and chat: a panel sliding in from the right, opened by 💬. */
     #game-area section#log-chat,
