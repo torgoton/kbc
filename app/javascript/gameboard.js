@@ -148,6 +148,10 @@ function initBoardZoom() {
       const box = island.getBoundingClientRect();
       const stripCentre = (viewport.clientWidth + (viewport.clientWidth - main.clientWidth)) / 2;
       const [cx, cy] = [(box.left - vp.left - tx + box.width / 2) / scale, (box.top - vp.top - ty + box.height / 2) / scale];
+      // Portrait: no sidebars to slide away, the Island is off to the right, so zoom to fit it.
+      if (main.clientWidth >= viewport.clientWidth - 1) {
+        scale = Math.min(5, 0.9 * Math.min(viewport.clientWidth / (box.width / scale), viewport.clientHeight / (box.height / scale)));
+      }
       [tx, ty] = clampTranslation(stripCentre - cx * scale, viewport.clientHeight / 2 - cy * scale, scale);
     } else if (mapView) {
       ({ scale } = mapView);
