@@ -51,3 +51,4 @@ CONTEXT.md
 
 # Local Kamal secrets (never commit credentials)
 /.kamal/secrets.local
+/.kamal/secrets.*.local

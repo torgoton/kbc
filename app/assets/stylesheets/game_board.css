@@ -26,6 +26,7 @@ body.game-page {
     display: flex;
     flex-direction: column;
     height: 100vh;
+    height: 100dvh;
     overflow: hidden;
 }
 
@@ -52,12 +53,24 @@ main {
     overflow: hidden;
     position: relative;
     cursor: grab;
+    touch-action: none;
     width: calc(100% / var(--main-share)); /* all of #game-area: pan/zoom reaches the Island under the sidebars */
     --hex-row-height: 3.927cqw; /* board rows and the Mayor markers beside them */
 }
 
 #board-viewport.grabbing {
     cursor: grabbing;
+}
+
+/* The players column's grid cell: lets #players-area scroll instead of stretching the row. */
+aside {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+#players-area {
+    flex: 1;
 }
 
 section#log-chat {
@@ -443,6 +456,35 @@ ul li .hex:hover .hex-bg {
 .hex:hover .tile-tooltip,
 .player-tile:hover .tile-tooltip {
     display: block;
+}
+
+.tile-popup {
+    background: #0d1f0d;
+    border: 1px solid var(--clr-g-link);
+    border-radius: 6px;
+    box-shadow: 0 0 12px rgba(204, 204, 0, 0.25), 0 4px 16px rgba(0,0,0,0.7);
+    color: var(--clr-g-text);
+    display: none;
+    font-size: 1rem;
+    left: 50%;
+    max-width: min(90vw, 360px);
+    padding: 10px 14px;
+    pointer-events: none;
+    position: fixed;
+    top: 12px;
+    transform: translateX(-50%);
+    z-index: 2000;
+}
+
+.tile-popup.show {
+    display: block;
+}
+
+@media (hover: none) {
+    .hex:hover .tile-tooltip,
+    .player-tile:hover .tile-tooltip {
+        display: none;
+    }
 }
 
 .hex.left .tile-tooltip {
@@ -1340,7 +1382,8 @@ button.temple-piece.selected {
     font-family: monospace;
     font-weight: 600;
     margin: 8px;
-    height: calc(100vh - 2.5rem - 16px);
+    min-height: 0; /* the grid row sets the height; scroll rather than clip the common area */
+    overflow-y: auto;
 }
 
 
@@ -2140,4 +2183,43 @@ section#log-chat {
 .sea-hex {
     clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
     background: color-mix(in srgb, #8cf, transparent var(--fx-hex-transparency));
+}
+
+/* Portrait (tablet or phone held upright): board full width on top, players and log side by
+   side below it. The Island is reached by panning right; the sidebars no longer slide. */
+@media (orientation: portrait) {
+    :root {
+        --main-share: 1;
+    }
+
+    #game-area {
+        grid-template-areas:
+            "main main"
+            "players-area game-log";
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto 1fr;
+    }
+
+    #board-viewport {
+        flex: none;
+        aspect-ratio: 6 / 5; /* the map's shape; fitBoard fits it either way */
+        max-height: 60dvh;
+    }
+
+    aside {
+        grid-area: players-area;
+    }
+
+    #game-area.island-view aside,
+    #game-area.island-view section#log-chat {
+        transform: none;
+    }
+
+    #island-control,
+    #game-area.island-view #island-control {
+        left: auto;
+        right: 0;
+        top: 25%;
+        transform: translateY(-50%);
+    }
 }

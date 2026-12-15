@@ -12,6 +12,19 @@ set -a
 . "$secrets_file"
 set +a
 
+# A destination (bin/kamal deploy -d uat) has its own overrides, e.g. DATABASE_URL.
+if [ -n "$KAMAL_DESTINATION" ]; then
+  dest_file=".kamal/secrets.$KAMAL_DESTINATION.local"
+  if [ ! -f "$dest_file" ]; then
+    echo "Missing $dest_file; aborting deploy." >&2
+    exit 1
+  fi
+  if ! grep -q '^DATABASE_URL=.' "$dest_file"; then
+    echo "Missing DATABASE_URL in $dest_file; aborting deploy." >&2
+    exit 1
+  fi
+fi
+
 missing=0
 
 for secret in $required_secrets; do

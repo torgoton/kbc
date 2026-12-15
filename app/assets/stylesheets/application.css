@@ -35,6 +35,7 @@
     font-family: "Atkinson Hyperlegible Next", sans-serif, system-ui;
     color: var(--clr-ds-text);
     min-height: 100vh;
+    min-height: 100dvh;
     overflow-x: hidden;
 }
 
