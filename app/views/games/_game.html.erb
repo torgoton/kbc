@@ -4,6 +4,8 @@
   <span id="audio-unlock-prompt" title="Click anywhere to enable sounds">&#128265; click for sound</span>
   <button id="mute-btn" type="button" aria-label="Toggle mute">&#128266;</button>
   <input id="volume-slider" type="range" min="0" max="1" step="0.01" aria-label="Volume">
+  <%# Phones only: the log and chat live in a slide-in panel. %>
+  <button id="log-toggle" type="button" aria-controls="log-chat" aria-label="Log and chat">&#128172;<span id="log-toggle-badge" class="chat-badge hidden">0</span></button>
 <% end %>
 
 <% content_for :turn_state do %>
@@ -38,11 +40,11 @@
     <aside>
       <%= render partial: "games/players", locals: { game:, engine:, scores: } %>
     </aside>
-    <section id="log-chat" data-controller="chat">
+    <section id="log-chat" data-controller="chat" data-action="log-opened->chat#panelOpened">
       <div id="log" data-chat-target="log">
         <%= render partial: "games/log", locals: { game: } %>
       </div>
-      <div class="divider" data-chat-target="divider" data-action="mousedown->chat#startDrag"></div>
+      <div class="divider" data-chat-target="divider" data-action="pointerdown->chat#startDrag"></div>
       <div id="chat" data-chat-target="panel">
         <%= render partial: "games/chat", locals: { game:, my_player: } %>
       </div>

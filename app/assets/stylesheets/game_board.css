@@ -482,8 +482,10 @@ ul li .hex:hover .hex-bg {
 
 @media (hover: none) {
     .hex:hover .tile-tooltip,
-    .player-tile:hover .tile-tooltip {
-        display: none;
+    .player-tile:hover .tile-tooltip,
+    .goal-item:hover .goal-tooltip,
+    .score-container:hover .score-breakdown {
+        display: none; /* tapping shows these in .tile-popup instead (gameboard.js) */
     }
 }
 
@@ -2202,7 +2204,7 @@ section#log-chat {
 
     #board-viewport {
         flex: none;
-        aspect-ratio: 6 / 5; /* the map's shape; fitBoard fits it either way */
+        aspect-ratio: 5 / 4; /* the map's shape (about 1.25:1); fitBoard fits it either way */
         max-height: 60dvh;
     }
 
@@ -2221,5 +2223,188 @@ section#log-chat {
         right: 0;
         top: 25%;
         transform: translateY(-50%);
+    }
+}
+
+/* The 💬 log toggle exists only for phones. */
+#log-toggle {
+    display: none;
+}
+
+/* Phones: portrait, or landscape (short). Keep in step with PHONE in chat_controller.js. */
+@media (max-width: 600px), (max-height: 500px) {
+    body.game-page {
+        --bar-h: 2.5rem;
+        padding-left: env(safe-area-inset-left);
+        padding-right: env(safe-area-inset-right);
+    }
+
+    /* Top bar: ☰, mute, 💬, turn message. */
+    body.game-page #app-name,
+    body.game-page .menu-handle,
+    body.game-page #volume-slider,
+    body.game-page #audio-unlock-prompt {
+        display: none;
+    }
+
+    body.game-page #turn-state-bar {
+        grid-template-columns: auto auto 1fr;
+        height: var(--bar-h);
+        z-index: 30; /* its floating action buttons go over the sidebars (5), under the log panel (40) */
+    }
+
+    body.game-page #dashboard-link-area {
+        padding-left: 0.4rem;
+    }
+
+    #sound-controls {
+        padding-left: 0.4rem;
+        gap: 0.3rem;
+    }
+
+    #log-toggle {
+        display: inline-block;
+        position: relative;
+        background: none;
+        border: 1px solid #555;
+        border-radius: 3px;
+        color: inherit;
+        font-size: 1em;
+        line-height: 1;
+        padding: 0.1em 0.3em;
+    }
+
+    #log-toggle .chat-badge {
+        position: absolute;
+        top: -0.5em;
+        right: -0.7em;
+    }
+
+    #turn-state {
+        font-size: 0.8rem;
+        line-height: 1.15;
+        padding: 0 0.4rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    /* Goals bar: goals and tasks in one compact row; tap a goal for its description. */
+    .goals-label,
+    .goal-signifier {
+        display: none;
+    }
+
+    #scoring {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-around;
+        gap: 2px 8px;
+        padding: 3px 4px;
+    }
+
+    #goals, #tasks, #goals ul, #tasks ul {
+        display: contents;
+    }
+
+    .goal-name {
+        font-size: 0.7rem;
+    }
+
+    /* Action buttons float bottom-right, in thumb reach. */
+    #end-turn-area {
+        position: fixed;
+        right: calc(12px + env(safe-area-inset-right));
+        bottom: calc(12px + env(safe-area-inset-bottom));
+        z-index: 50;
+        height: auto;
+        padding: 0;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    #end-turn-area button, #end-turn-area [type="submit"] {
+        min-height: 44px;
+        width: 100%;
+        font-size: 1rem;
+        padding: 0.5rem 1.1rem;
+        border-radius: 8px;
+        border: none;
+        background-color: var(--clr-g-link);
+        color: #111;
+        font-weight: 700;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+    }
+
+    #players-area {
+        padding-bottom: 5rem; /* scroll the last panel out from under the action buttons */
+    }
+
+    /* Log and chat: a panel sliding in from the right, opened by 💬. */
+    #game-area section#log-chat,
+    #game-area.island-view section#log-chat {
+        position: fixed;
+        top: var(--bar-h);
+        right: 0;
+        bottom: 0;
+        width: min(90vw, 360px);
+        z-index: 40;
+        padding: 6px;
+        background-color: #0d1f0d;
+        box-shadow: -4px 0 16px rgba(0, 0, 0, 0.6);
+        transform: translateX(100%);
+        visibility: hidden;
+        transition: transform 0.25s ease, visibility 0.25s;
+    }
+
+    #game-area.log-open section#log-chat {
+        transform: none;
+        visibility: visible;
+    }
+
+    #log-chat .divider {
+        touch-action: none;
+    }
+}
+
+/* Phone portrait: board on top, players full width below. */
+@media (orientation: portrait) and (max-width: 600px) {
+    #game-area {
+        grid-template-areas:
+            "main"
+            "players-area";
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Phone landscape: every pixel of height goes to the board. */
+@media (orientation: landscape) and (max-height: 500px) {
+    body.game-page {
+        --bar-h: 2rem;
+    }
+
+    #game-area {
+        grid-template-areas: "main players-area";
+        grid-template-columns: 6fr 4fr; /* --main-share stays 0.6 */
+    }
+
+    /* One 40% column now covers what the two 20% columns did. */
+    #game-area.island-view aside {
+        transform: translateX(-150%);
+    }
+
+    #turn-state {
+        -webkit-line-clamp: 1;
+    }
+
+    #scoring {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+    }
+
+    .goal-name {
+        white-space: nowrap;
     }
 }

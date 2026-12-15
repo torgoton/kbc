@@ -307,7 +307,7 @@ if (!window.islandTabBound) { window.islandTabBound = true; initIslandTab(); }
 // set up sound triggers
 initSoundTriggers();
 
-// On touch there is no hover, so tapping a tile shows its rule text in a fixed popup (outside
+// On touch there is no hover, so tapping a tile, goal or score shows its hover text in a fixed popup (outside
 // #board, which is transformed). Purely additive: the tap still does its normal thing.
 function initTilePopup() {
   const touch = matchMedia("(hover: none)");
@@ -315,7 +315,9 @@ function initTilePopup() {
   document.addEventListener("click", (e) => {
     popup?.classList.remove("show");
     if (!touch.matches) return;
-    const tip = e.target.closest(".hex, .player-tile")?.querySelector(".tile-tooltip");
+    const tip = e.target.closest(".hex, .player-tile")?.querySelector(".tile-tooltip") ||
+      e.target.closest(".goal-item")?.querySelector(".goal-tooltip") ||
+      e.target.closest(".score-container")?.querySelector(".score-breakdown");
     if (!tip) return;
     if (!popup) {
       popup = document.createElement("div");
@@ -327,3 +329,19 @@ function initTilePopup() {
   });
 }
 if (!window.tilePopupBound) { window.tilePopupBound = true; initTilePopup(); }
+
+// Phones: the log and chat are a slide-in panel. 💬 toggles it; a tap outside closes it.
+// Listen on the document: the top bar and panel are re-rendered by Turbo visits and broadcasts.
+function initLogToggle() {
+  document.addEventListener("click", (e) => {
+    const area = document.getElementById("game-area");
+    if (!area) return;
+    if (e.target.closest("#log-toggle")) {
+      const open = area.classList.toggle("log-open");
+      if (open) document.getElementById("log-chat")?.dispatchEvent(new CustomEvent("log-opened"));
+    } else if (area.classList.contains("log-open") && !e.target.closest("#log-chat")) {
+      area.classList.remove("log-open");
+    }
+  });
+}
+if (!window.logToggleBound) { window.logToggleBound = true; initLogToggle(); }

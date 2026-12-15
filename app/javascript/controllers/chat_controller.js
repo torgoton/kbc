@@ -2,6 +2,8 @@ import { Controller } from "@hotwired/stimulus"
 
 const MINIMIZED_KEY = "kbc_chat_minimized"
 const CHAT_FLEX_KEY = "kbc_chat_flex"
+// Keep in step with the phone @media block in game_board.css.
+const PHONE = "(max-width: 600px), (max-height: 500px)"
 
 export default class extends Controller {
   static targets = ["log", "divider", "panel", "messages", "composer", "input", "badge"]
@@ -50,15 +52,15 @@ export default class extends Controller {
       container.style.setProperty("--chat-flex", chatFlex)
     }
     const onUp = () => {
-      document.removeEventListener("mousemove", onMove)
-      document.removeEventListener("mouseup", onUp)
+      document.removeEventListener("pointermove", onMove)
+      document.removeEventListener("pointerup", onUp)
       localStorage.setItem(CHAT_FLEX_KEY, JSON.stringify({
         log: container.style.getPropertyValue("--log-flex"),
         chat: container.style.getPropertyValue("--chat-flex")
       }))
     }
-    document.addEventListener("mousemove", onMove)
-    document.addEventListener("mouseup", onUp)
+    document.addEventListener("pointermove", onMove)
+    document.addEventListener("pointerup", onUp)
   }
 
   _restoreMinimized() {
@@ -87,21 +89,37 @@ export default class extends Controller {
     if (this.hasMessagesTarget) {
       this.messagesTarget.scrollTop = this.messagesTarget.scrollHeight
     }
-    if (this.panelTarget.classList.contains("minimized")) {
+    if (this.panelTarget.classList.contains("minimized") || this._closedOnPhone()) {
       this.unreadCount += newMessages
       this._showBadge()
     }
   }
 
+  // On phones the log and chat sit in a slide-in panel that is closed by default.
+  _closedOnPhone() {
+    return matchMedia(PHONE).matches && !document.getElementById("game-area")?.classList.contains("log-open")
+  }
+
+  // Called by the 💬 toggle (gameboard.js) when the panel opens.
+  panelOpened() {
+    if (!this.panelTarget.classList.contains("minimized")) this._clearBadge()
+  }
+
   _showBadge() {
-    if (!this.hasBadgeTarget) return
-    this.badgeTarget.textContent = this.unreadCount
-    this.badgeTarget.classList.remove("hidden")
+    for (const badge of this._badges()) {
+      badge.textContent = this.unreadCount
+      badge.classList.remove("hidden")
+    }
   }
 
   _clearBadge() {
     this.unreadCount = 0
-    if (this.hasBadgeTarget) this.badgeTarget.classList.add("hidden")
+    for (const badge of this._badges()) badge.classList.add("hidden")
+  }
+
+  // The chat header's badge, plus the phone toggle's in the top bar (outside this controller).
+  _badges() {
+    return [ this.hasBadgeTarget && this.badgeTarget, document.getElementById("log-toggle-badge") ].filter(Boolean)
   }
 
   _scheduleCloseTimer() {
