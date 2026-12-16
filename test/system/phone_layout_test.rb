@@ -32,16 +32,87 @@ class PhoneLayoutTest < ApplicationSystemTestCase
     assert_no_selector "#log-chat"
   end
 
-  test "a touch tap on the score shows its breakdown in the popup" do
+  test "a touch tap on the score shows its breakdown in the popup, also after a Turbo visit" do
+    open_game
+    touch ".score-container"
+    assert_selector ".tile-popup.show", text: "Total"
+
+    page.execute_script("window.sameWindow = true; Turbo.visit(location.href, { action: 'replace' })")
+    assert_no_selector ".tile-popup.show" # the visit replaced the body
+    assert_selector ".score-container"
+    touch ".score-container"
+    assert_selector ".tile-popup.show", text: "Total"
+    assert page.evaluate_script("window.sameWindow"), "expected a Turbo visit, not a full load"
+  end
+
+  test "a long press on a tile reads it and a tap selects it" do
+    give_chris_a_paddock
+    open_game
+    assert_selector ".player-tile.tile-activatable"
+
+    touch ".player-tile", hold: 0.7
+    assert_selector ".tile-popup.show", text: /\S/
+    sleep 0.5 # Chrome sends a click when the finger lifts: it must not select the tile
+    assert_equal "mandatory", @game.reload.current_action["type"]
+    assert_selector ".tile-popup.show"
+
+    touch ".player-tile"
+    assert_selector "#current-action[data-type='paddock']", visible: false
+    assert_no_selector ".tile-popup.show"
+  end
+
+  test "a hovering pen shows the popup like a mouse, and its tap selects" do
+    give_chris_a_paddock
+    open_game
+
+    x, y = center(".player-tile")
+    pen "mouseMoved", x - 1, y
+    pen "mouseMoved", x, y
+    assert_selector ".tile-popup.show", text: /\S/
+    box = page.evaluate_script("(() => { const b = document.querySelector('.tile-popup').getBoundingClientRect(); return [b.left, b.right, innerWidth]; })()")
+    assert_operator box[0], :>=, 0
+    assert_operator box[1], :<=, box[2]
+
+    pen "mouseMoved", 5, 5
+    assert_no_selector ".tile-popup.show"
+
+    pen "mouseMoved", x, y
+    pen "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1
+    pen "mouseReleased", x, y, button: "left", clickCount: 1
+    assert_selector "#current-action[data-type='paddock']", visible: false
+  end
+
+  private
+
+  def open_game
     sign_in(email_address: "chris@example.com")
     assert_selector "h1", text: "Dashboard"
     visit game_path(@game)
-
-    # A real touch tap through CDP. Don't rely on (hover: none): some Android browsers report hover.
-    x, y = page.evaluate_script("(() => { const b = document.querySelector('.score-container').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()")
-    page.driver.browser.execute_cdp("Input.dispatchTouchEvent", type: "touchStart", touchPoints: [ { x:, y: } ])
-    page.driver.browser.execute_cdp("Input.dispatchTouchEvent", type: "touchEnd", touchPoints: [])
-
-    assert_selector ".tile-popup.show", text: "Total"
+    assert_selector ".score-container"
   end
+
+  def give_chris_a_paddock
+    @game.boards = [ [ 1, 0 ], [ 5, 0 ], [ 0, 0 ], [ 4, 0 ] ]
+    @game.board_contents = BoardState.new.tap { |b| b.place_settlement(1, 6, @chris.order) }
+    @game.update!(current_action: { "type" => "mandatory" }, mandatory_count: Game::MANDATORY_COUNT)
+    @chris.update!(tiles: [ { "klass" => "PaddockTile", "from" => "[3, 3]", "used" => false } ])
+  end
+
+  def center(selector)
+    page.evaluate_script("(() => { const b = document.querySelector(#{selector.to_json}).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()")
+  end
+
+  # Real input through CDP, so the browser makes the pointer events itself.
+  def touch(selector, hold: 0)
+    x, y = center(selector)
+    cdp "Input.dispatchTouchEvent", type: "touchStart", touchPoints: [ { x:, y: } ]
+    sleep hold
+    cdp "Input.dispatchTouchEvent", type: "touchEnd", touchPoints: []
+  end
+
+  def pen(type, x, y, **opts)
+    cdp "Input.dispatchMouseEvent", type:, x:, y:, pointerType: "pen", **opts
+  end
+
+  def cdp(cmd, **params) = page.driver.browser.execute_cdp(cmd, **params)
 end

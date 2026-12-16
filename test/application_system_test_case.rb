@@ -86,14 +86,18 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     submit_form panel.find("form")
   end
 
+  # Signing in with "password" makes Chrome look it up and open its "found in a data breach"
+  # dialog, which swallows every real click, touch and key until it is closed.
+  NO_PASSWORD_WARNING = ->(options) { options.add_preference("profile.password_manager_leak_detection", false) }
+
   if ENV["CAPYBARA_SERVER_PORT"]
     served_by host: "rails-app", port: ENV["CAPYBARA_SERVER_PORT"]
 
     driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 1400 ], options: {
       browser: :remote,
       url: "http://#{ENV["SELENIUM_HOST"]}:4444"
-    }
+    }, &NO_PASSWORD_WARNING
   else
-    driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 1400 ]
+    driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 1400 ], &NO_PASSWORD_WARNING
   end
 end

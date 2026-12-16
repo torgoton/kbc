@@ -307,28 +307,80 @@ if (!window.islandTabBound) { window.islandTabBound = true; initIslandTab(); }
 // set up sound triggers
 initSoundTriggers();
 
-// On touch there is no hover, so tapping a tile, goal or score shows its hover text in a fixed popup (outside
-// #board, which is transformed). Purely additive: the tap still does its normal thing.
+// The hover text of tiles, hexes, goals and scores, in one fixed popup that nothing can clip.
+// Mouse, or a pen that hovers: shown beside the item while over it.
+// Touch, or a pen that doesn't: a long press reads anything; a tap also reads items it can't act on.
 function initTilePopup() {
-  // Go by the tap itself, not (hover: none): some Android browsers claim to hover.
-  document.addEventListener("pointerdown", (e) => {
-    document.documentElement.classList.toggle("touch-input", e.pointerType !== "mouse");
-  }, true);
-  let popup;
-  document.addEventListener("click", (e) => {
-    popup?.classList.remove("show");
-    if (!document.documentElement.classList.contains("touch-input")) return;
-    const tip = e.target.closest(".hex, .player-tile")?.querySelector(".tile-tooltip") ||
-      e.target.closest(".goal-item")?.querySelector(".goal-tooltip") ||
-      e.target.closest(".score-container")?.querySelector(".score-breakdown");
-    if (!tip) return;
+  const LONG_PRESS_MS = 450;
+  let popup, hovered, timer, startX, startY;
+  let penHovers = false, touchLike = false, pressing = false, longPressed = false;
+
+  const itemAt = (target) => {
+    const item = target.closest?.(".hex, .player-tile, .goal-item, .score-container");
+    return item?.querySelector(".tile-tooltip, .goal-tooltip, .score-breakdown") ? item : null;
+  };
+  const hide = () => popup?.classList.remove("show");
+  const show = (item, beside) => {
     if (!popup) {
       popup = document.createElement("div");
       popup.className = "tile-popup";
-      document.body.appendChild(popup);
     }
-    popup.innerHTML = tip.innerHTML;
+    if (!popup.isConnected) document.body.appendChild(popup); // Turbo visits replace the body
+    popup.innerHTML = item.querySelector(".tile-tooltip, .goal-tooltip, .score-breakdown").innerHTML;
+    popup.style.left = popup.style.top = "";
     popup.classList.add("show");
+    if (!beside) return; // top of the screen, clear of the finger
+    const r = item.getBoundingClientRect(), w = popup.offsetWidth, h = popup.offsetHeight;
+    const x = Math.max(w / 2 + 6, Math.min(innerWidth - w / 2 - 6, r.left + r.width / 2));
+    const y = r.bottom + 6 + h <= innerHeight ? r.bottom + 6 : Math.max(6, r.top - 6 - h);
+    popup.style.left = `${x}px`;
+    popup.style.top = `${y}px`;
+  };
+
+  document.addEventListener("pointerover", (e) => {
+    if (e.pointerType === "touch" || e.buttons) return;
+    const item = itemAt(e.target);
+    if (item === hovered) return;
+    hovered = item;
+    item ? show(item, true) : hide();
+  });
+  document.addEventListener("pointerout", (e) => {
+    if (e.pointerType === "touch" || e.relatedTarget) return;
+    hovered = null; // left the window, or the pen was lifted away
+    hide();
+  });
+
+  document.addEventListener("pointerdown", (e) => {
+    clearTimeout(timer);
+    hide();
+    touchLike = e.pointerType === "touch" || (e.pointerType === "pen" && !penHovers);
+    longPressed = false;
+    const item = touchLike && e.isPrimary ? itemAt(e.target) : null;
+    pressing = !!item;
+    if (!item) return;
+    startX = e.clientX;
+    startY = e.clientY;
+    timer = setTimeout(() => { longPressed = true; show(item); }, LONG_PRESS_MS);
+  }, true);
+  document.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "pen" && !e.buttons) penHovers = true; // only a hovering pen moves without contact
+    if (pressing && Math.hypot(e.clientX - startX, e.clientY - startY) > 8) clearTimeout(timer);
+  });
+  document.addEventListener("pointerup", () => clearTimeout(timer));
+  document.addEventListener("pointercancel", () => clearTimeout(timer));
+  document.addEventListener("contextmenu", (e) => { if (pressing) e.preventDefault(); });
+
+  // Capture phase: the click that ends a long press must not select the tile or build on the hex.
+  document.addEventListener("click", (e) => {
+    if (!longPressed) return;
+    longPressed = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+  document.addEventListener("click", (e) => {
+    if (!touchLike || e.target.closest("button, .player-tile-popup, .hex.selectable")) return;
+    const item = itemAt(e.target);
+    if (item) show(item);
   });
 }
 if (!window.tilePopupBound) { window.tilePopupBound = true; initTilePopup(); }

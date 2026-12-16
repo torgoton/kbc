@@ -20,7 +20,9 @@ export default class extends Controller {
     const hex = this.element.closest(".hex")
     if (hex && !hex.classList.contains("selectable")) return
     event.stopPropagation()
-    this.popupTarget.classList.toggle("hidden")
+    const hidden = this.popupTarget.classList.toggle("hidden")
+    // Player tiles sit in a scrolling column. Not for hexes: it would scroll the board.
+    if (!hidden && !hex) this.popupTarget.scrollIntoView({ block: "nearest" })
   }
 
   cancel(event) {

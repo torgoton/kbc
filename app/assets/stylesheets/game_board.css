@@ -434,31 +434,16 @@ ul li .hex:hover .hex-bg {
     text-align: right;
 }
 
-.tile-tooltip {
-    animation: goal-tooltip-in 0.12s ease-out;
-    background: #0d1f0d;
-    border: 1px solid var(--clr-g-link);
-    border-radius: 6px;
-    bottom: calc(100% + 6px);
-    box-shadow: 0 0 12px rgba(204, 204, 0, 0.25), 0 4px 16px rgba(0,0,0,0.7);
-    color: var(--clr-g-text);
+/* Hover texts. gameboard.js shows them in .tile-popup: in place, the scrolling players column,
+   the goals bar and the board viewport would clip them. */
+.tile-tooltip,
+.goal-tooltip,
+.score-breakdown {
     display: none;
-    left: 50%;
-    padding: 6px 10px;
-    pointer-events: none;
-    position: absolute;
-    transform: translateX(-50%);
-    width: 260px;
-    will-change: transform, opacity;
-    z-index: 200;
-}
-
-.hex:hover .tile-tooltip,
-.player-tile:hover .tile-tooltip {
-    display: block;
 }
 
 .tile-popup {
+    animation: tile-popup-in 0.12s ease-out;
     background: #0d1f0d;
     border: 1px solid var(--clr-g-link);
     border-radius: 6px;
@@ -473,6 +458,7 @@ ul li .hex:hover .hex-bg {
     position: fixed;
     top: 12px;
     transform: translateX(-50%);
+    width: max-content;
     z-index: 2000;
 }
 
@@ -480,40 +466,15 @@ ul li .hex:hover .hex-bg {
     display: block;
 }
 
-.touch-input .hex:hover .tile-tooltip,
-.touch-input .player-tile:hover .tile-tooltip,
-.touch-input .goal-item:hover .goal-tooltip,
-.touch-input .score-container:hover .score-breakdown {
-    display: none; /* tapping shows these in .tile-popup instead (gameboard.js) */
+@keyframes tile-popup-in {
+    from { opacity: 0; }
 }
 
-.hex.left .tile-tooltip {
-    left: 0;
-    transform: none;
-    animation: tile-tooltip-in-left 0.12s ease-out;
-}
-
-.hex.right .tile-tooltip {
-    left: auto;
-    right: 0;
-    transform: none;
-    animation: tile-tooltip-in-left 0.12s ease-out;
-}
-
-.hex.top-row .tile-tooltip {
-    bottom: auto;
-    top: calc(100% + 6px);
-}
-
-.player-tile .tile-tooltip {
-    bottom: auto;
-    top: calc(100% + 6px);
-    width: 260px;
-}
-
-@keyframes tile-tooltip-in-left {
-    from { opacity: 0; transform: translateY(-4px); }
-    to   { opacity: 1; transform: translateY(0); }
+/* A long press reads these; don't let it select text or open the browser's own menu. */
+.hex, .player-tile, .goal-item, .score-container {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
 }
 
 /* Terrains suitable for building */
@@ -1263,33 +1224,6 @@ button.temple-piece.selected {
     color: var(--clr-g-link);
 }
 
-.goal-tooltip {
-    display: none;
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 50%;
-    transform: translateX(-50%);
-    background: #0d1f0d;
-    border: 1px solid var(--clr-g-link);
-    box-shadow: 0 0 12px rgba(204, 204, 0, 0.25), 0 4px 16px rgba(0,0,0,0.7);
-    border-radius: 6px;
-    padding: 8px 12px;
-    color: var(--clr-g-text);
-    width: 200px;
-    z-index: 100;
-    pointer-events: none;
-    animation: goal-tooltip-in 0.12s ease-out;
-}
-
-.goal-item:hover .goal-tooltip {
-    display: block;
-}
-
-@keyframes goal-tooltip-in {
-    from { opacity: 0; transform: translateX(-50%) translateY(-4px); }
-    to   { opacity: 1; transform: translateX(-50%) translateY(0); }
-}
-
 #turn-state-bar {
     background-color: black;
     display: grid;
@@ -1566,13 +1500,13 @@ button.temple-piece.selected {
 }
 
 .player-tiles {
+    position: relative; /* tile menus hang from the row, not the tile: #players-area clips its sides */
     display: flex;
     gap: 6px;
     flex-wrap: wrap;
 }
 
 .player-tile-popup {
-    position: relative;
     display: inline-block;
     color: var(--clr-g-text);
 }
@@ -1779,33 +1713,6 @@ button.temple-piece.selected {
     letter-spacing: 0;
 }
 
-.score-breakdown {
-    display: none;
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 0;
-    background: #0d1f0d;
-    border: 1px solid var(--clr-g-link);
-    box-shadow: 0 0 12px rgba(204, 204, 0, 0.25), 0 4px 16px rgba(0,0,0,0.7);
-    border-radius: 6px;
-    padding: 8px 12px;
-    font-size: 0.8rem;
-    color: #ddd;
-    min-width: 160px;
-    z-index: 100;
-    pointer-events: none;
-    animation: score-breakdown-in 0.12s ease-out;
-}
-
-@keyframes score-breakdown-in {
-    from { opacity: 0; transform: translateY(-4px); }
-    to   { opacity: 1; transform: translateY(0); }
-}
-
-.score-container:hover .score-breakdown {
-    display: block;
-}
-
 .score-row {
     display: flex;
     justify-content: space-between;
@@ -1923,6 +1830,11 @@ button.temple-piece.selected {
     left: 50%;
     transform: translateX(-50%);
     white-space: nowrap;
+}
+
+.player-tile-popup .meeple-popup {
+    left: 0;
+    transform: none;
 }
 
 .meeple-popup.hidden {
