@@ -31,4 +31,26 @@ class FortTileSystemTest < ApplicationSystemTestCase
     assert_text "Chris drew a Desert card"
     assert_selector ".side-card .player-card.card-D"
   end
+
+  test "the Fort menu is fully visible in phone landscape" do
+    sign_in(email_address: "chris@example.com")
+    assert_selector "h1", text: "Dashboard"
+    page.driver.browser.manage.window.resize_to(800, 503) # about 360px of page height
+
+    visit game_path(@game)
+    assert_selector ".player-tile-popup"
+    page.execute_script("document.querySelector('.player-tile-popup .player-tile').click()")
+    assert_selector ".meeple-popup", text: "Draw & Build"
+
+    # The scrolling players column clips its content: every corner must be hittable.
+    corners = page.evaluate_script(<<~JS)
+      (() => {
+        const menu = document.querySelector(".meeple-popup:not(.hidden)");
+        const b = menu.getBoundingClientRect();
+        return [[b.left + 4, b.top + 4], [b.right - 4, b.top + 4], [b.left + 4, b.bottom - 4], [b.right - 4, b.bottom - 4]]
+          .map(([x, y]) => menu.contains(document.elementFromPoint(x, y)));
+      })()
+    JS
+    assert_equal [ true ] * 4, corners
+  end
 end

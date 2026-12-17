@@ -24,4 +24,9 @@ export default class extends Controller {
   _close() {
     this.menuTarget.classList.add("hidden")
   }
+
+  // The installed app has no browser reload button.
+  reload() {
+    location.reload()
+  }
 }

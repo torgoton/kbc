@@ -434,31 +434,16 @@ ul li .hex:hover .hex-bg {
     text-align: right;
 }
 
-.tile-tooltip {
-    animation: goal-tooltip-in 0.12s ease-out;
-    background: #0d1f0d;
-    border: 1px solid var(--clr-g-link);
-    border-radius: 6px;
-    bottom: calc(100% + 6px);
-    box-shadow: 0 0 12px rgba(204, 204, 0, 0.25), 0 4px 16px rgba(0,0,0,0.7);
-    color: var(--clr-g-text);
+/* Hover texts. gameboard.js shows them in .tile-popup: in place, the scrolling players column,
+   the goals bar and the board viewport would clip them. */
+.tile-tooltip,
+.goal-tooltip,
+.score-breakdown {
     display: none;
-    left: 50%;
-    padding: 6px 10px;
-    pointer-events: none;
-    position: absolute;
-    transform: translateX(-50%);
-    width: 260px;
-    will-change: transform, opacity;
-    z-index: 200;
-}
-
-.hex:hover .tile-tooltip,
-.player-tile:hover .tile-tooltip {
-    display: block;
 }
 
 .tile-popup {
+    animation: tile-popup-in 0.12s ease-out;
     background: #0d1f0d;
     border: 1px solid var(--clr-g-link);
     border-radius: 6px;
@@ -473,6 +458,7 @@ ul li .hex:hover .hex-bg {
     position: fixed;
     top: 12px;
     transform: translateX(-50%);
+    width: max-content;
     z-index: 2000;
 }
 
@@ -480,40 +466,15 @@ ul li .hex:hover .hex-bg {
     display: block;
 }
 
-@media (hover: none) {
-    .hex:hover .tile-tooltip,
-    .player-tile:hover .tile-tooltip {
-        display: none;
-    }
+@keyframes tile-popup-in {
+    from { opacity: 0; }
 }
 
-.hex.left .tile-tooltip {
-    left: 0;
-    transform: none;
-    animation: tile-tooltip-in-left 0.12s ease-out;
-}
-
-.hex.right .tile-tooltip {
-    left: auto;
-    right: 0;
-    transform: none;
-    animation: tile-tooltip-in-left 0.12s ease-out;
-}
-
-.hex.top-row .tile-tooltip {
-    bottom: auto;
-    top: calc(100% + 6px);
-}
-
-.player-tile .tile-tooltip {
-    bottom: auto;
-    top: calc(100% + 6px);
-    width: 260px;
-}
-
-@keyframes tile-tooltip-in-left {
-    from { opacity: 0; transform: translateY(-4px); }
-    to   { opacity: 1; transform: translateY(0); }
+/* A long press reads these; don't let it select text or open the browser's own menu. */
+.hex, .player-tile, .goal-item, .score-container {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
 }
 
 /* Terrains suitable for building */
@@ -694,7 +655,7 @@ ul li .hex:hover .hex-bg {
     background-image: url("silver/castle.svg");
     background-repeat: no-repeat;
     background-size: 80%;
-    background-position: 5px 6px;
+    background-position: center;
 }
 
 .hex .terrain-capitolhex {
@@ -703,7 +664,7 @@ ul li .hex:hover .hex-bg {
     background-image: url("silver/capitol.svg");
     background-repeat: no-repeat;
     background-size: 80%;
-    background-position: 5px 6px;
+    background-position: center;
 }
 
 .hex .terrain-palacehex {
@@ -712,7 +673,7 @@ ul li .hex:hover .hex-bg {
     background-image: url("silver/palace.svg");
     background-repeat: no-repeat;
     background-size: 80%;
-    background-position: 5px 6px;
+    background-position: center;
 }
 
 .hex .terrain-silo {
@@ -721,7 +682,7 @@ ul li .hex:hover .hex-bg {
     background-image: url("silver/silo.svg");
     background-repeat: no-repeat;
     background-size: 80%;
-    background-position: 5px 6px;
+    background-position: center;
 }
 
 .hex .terrain-nomad {
@@ -729,7 +690,7 @@ ul li .hex:hover .hex-bg {
     inset: 0;
     background-image: url("silver/nomad.svg");
     background-size: 100%;
-    background-position: 1px 3px;
+    background-position: center;
 }
 
 .tile-container.barn {
@@ -1263,33 +1224,6 @@ button.temple-piece.selected {
     color: var(--clr-g-link);
 }
 
-.goal-tooltip {
-    display: none;
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 50%;
-    transform: translateX(-50%);
-    background: #0d1f0d;
-    border: 1px solid var(--clr-g-link);
-    box-shadow: 0 0 12px rgba(204, 204, 0, 0.25), 0 4px 16px rgba(0,0,0,0.7);
-    border-radius: 6px;
-    padding: 8px 12px;
-    color: var(--clr-g-text);
-    width: 200px;
-    z-index: 100;
-    pointer-events: none;
-    animation: goal-tooltip-in 0.12s ease-out;
-}
-
-.goal-item:hover .goal-tooltip {
-    display: block;
-}
-
-@keyframes goal-tooltip-in {
-    from { opacity: 0; transform: translateX(-50%) translateY(-4px); }
-    to   { opacity: 1; transform: translateX(-50%) translateY(0); }
-}
-
 #turn-state-bar {
     background-color: black;
     display: grid;
@@ -1566,13 +1500,13 @@ button.temple-piece.selected {
 }
 
 .player-tiles {
+    position: relative; /* tile menus hang from the row, not the tile: #players-area clips its sides */
     display: flex;
     gap: 6px;
     flex-wrap: wrap;
 }
 
 .player-tile-popup {
-    position: relative;
     display: inline-block;
     color: var(--clr-g-text);
 }
@@ -1779,33 +1713,6 @@ button.temple-piece.selected {
     letter-spacing: 0;
 }
 
-.score-breakdown {
-    display: none;
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 0;
-    background: #0d1f0d;
-    border: 1px solid var(--clr-g-link);
-    box-shadow: 0 0 12px rgba(204, 204, 0, 0.25), 0 4px 16px rgba(0,0,0,0.7);
-    border-radius: 6px;
-    padding: 8px 12px;
-    font-size: 0.8rem;
-    color: #ddd;
-    min-width: 160px;
-    z-index: 100;
-    pointer-events: none;
-    animation: score-breakdown-in 0.12s ease-out;
-}
-
-@keyframes score-breakdown-in {
-    from { opacity: 0; transform: translateY(-4px); }
-    to   { opacity: 1; transform: translateY(0); }
-}
-
-.score-container:hover .score-breakdown {
-    display: block;
-}
-
 .score-row {
     display: flex;
     justify-content: space-between;
@@ -1892,9 +1799,10 @@ button.temple-piece.selected {
 
 .side-card:not(.removed-terrain):not(.native-soil) .player-card {
     transform-origin: center;
-    /* deal-in flip, then a settling golden pulse */
+    /* deal-in flip, then a settling golden pulse. "backwards", not "both": keeping the 3D transform
+       after the flip left the card's picture blank on a phone (Firefox for Android). */
     animation:
-        fort-card-deal 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.25) both,
+        fort-card-deal 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards,
         fort-card-glow 1.8s ease-in-out 0.55s infinite;
 }
 
@@ -1923,6 +1831,11 @@ button.temple-piece.selected {
     left: 50%;
     transform: translateX(-50%);
     white-space: nowrap;
+}
+
+.player-tile-popup .meeple-popup {
+    left: 0;
+    transform: none;
 }
 
 .meeple-popup.hidden {
@@ -2202,7 +2115,7 @@ section#log-chat {
 
     #board-viewport {
         flex: none;
-        aspect-ratio: 6 / 5; /* the map's shape; fitBoard fits it either way */
+        aspect-ratio: 5 / 4; /* the map's shape (about 1.25:1); fitBoard fits it either way */
         max-height: 60dvh;
     }
 
@@ -2221,5 +2134,200 @@ section#log-chat {
         right: 0;
         top: 25%;
         transform: translateY(-50%);
+    }
+}
+
+/* The 💬 log toggle exists only for phones. */
+#log-toggle {
+    display: none;
+}
+
+/* Phones: portrait, or landscape (short). Keep in step with PHONE in chat_controller.js. */
+@media (max-width: 600px), (max-height: 500px) {
+    body.game-page {
+        --bar-h: 2.5rem;
+        padding-left: env(safe-area-inset-left);
+        padding-right: env(safe-area-inset-right);
+    }
+
+    /* Top bar: ☰, mute, 💬, turn message. */
+    body.game-page #app-name,
+    body.game-page .menu-handle,
+    body.game-page #volume-slider,
+    body.game-page #audio-unlock-prompt {
+        display: none;
+    }
+
+    body.game-page #turn-state-bar {
+        grid-template-columns: auto auto 1fr;
+        height: var(--bar-h);
+        z-index: 30; /* its floating action buttons go over the sidebars (5), under the log panel (40) */
+    }
+
+    body.game-page #dashboard-link-area {
+        padding-left: 0.4rem;
+    }
+
+    #sound-controls {
+        padding-left: 0.4rem;
+        gap: 0.3rem;
+    }
+
+    #log-toggle {
+        display: inline-block;
+        position: relative;
+        background: none;
+        border: 1px solid #555;
+        border-radius: 3px;
+        color: inherit;
+        font-size: 1em;
+        line-height: 1;
+        padding: 0.1em 0.3em;
+    }
+
+    #log-toggle .chat-badge {
+        position: absolute;
+        top: -0.5em;
+        right: -0.7em;
+    }
+
+    #turn-state {
+        font-size: 0.8rem;
+        line-height: 1.15;
+        padding: 0 0.4rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    /* Goals bar: goals and tasks in one compact row; tap a goal for its description. */
+    .goals-label,
+    .goal-signifier {
+        display: none;
+    }
+
+    #scoring {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-around;
+        gap: 2px 8px;
+        padding: 3px 4px;
+    }
+
+    #goals, #tasks, #goals ul, #tasks ul {
+        display: contents;
+    }
+
+    .goal-name {
+        font-size: 0.7rem;
+    }
+
+    /* Action buttons float bottom-right, in thumb reach. */
+    #end-turn-area {
+        position: fixed;
+        right: calc(12px + env(safe-area-inset-right));
+        bottom: calc(12px + env(safe-area-inset-bottom));
+        z-index: 50;
+        height: auto;
+        padding: 0;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    #end-turn-area button, #end-turn-area [type="submit"] {
+        min-height: 44px;
+        width: 100%;
+        font-size: 1rem;
+        padding: 0.5rem 1.1rem;
+        border-radius: 8px;
+        border: none;
+        background-color: var(--clr-g-link);
+        color: #111;
+        font-weight: 700;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+    }
+
+    #players-area {
+        padding-bottom: 5rem; /* scroll the last panel out from under the action buttons */
+    }
+
+    /* Compact player panels. */
+    .handle { font-size: 1rem; }
+    .rating-badge { font-size: 0.7rem; }
+    .player-score, .settlement-count { font-size: 1.25rem; white-space: nowrap; }
+    .score-unit { font-size: 0.8rem; }
+    .player-spinner { width: 24px; transform-origin: 12px 12px; }
+    .first-player-marker img { width: 24px; }
+    .player-card { width: 40px; height: 40px; }
+    .settlement-icon, .warrior-icon { width: 24px; height: 26px; }
+    .player-tile { width: 36px; height: 36px; }
+    .undo-btn, .undo-dropdown-btn { font-size: 0.85rem; }
+
+    /* Log and chat: a panel sliding in from the right, opened by 💬. */
+    #game-area section#log-chat,
+    #game-area.island-view section#log-chat {
+        position: fixed;
+        top: var(--bar-h);
+        right: 0;
+        bottom: 0;
+        width: min(90vw, 360px);
+        z-index: 40;
+        padding: 6px;
+        background-color: #0d1f0d;
+        box-shadow: -4px 0 16px rgba(0, 0, 0, 0.6);
+        transform: translateX(100%);
+        visibility: hidden;
+        transition: transform 0.25s ease, visibility 0.25s;
+    }
+
+    #game-area.log-open section#log-chat {
+        transform: none;
+        visibility: visible;
+    }
+
+    #log-chat .divider {
+        touch-action: none;
+    }
+}
+
+/* Phone portrait: board on top, players full width below. */
+@media (orientation: portrait) and (max-width: 600px) {
+    #game-area {
+        grid-template-areas:
+            "main"
+            "players-area";
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Phone landscape: every pixel of height goes to the board. */
+@media (orientation: landscape) and (max-height: 500px) {
+    body.game-page {
+        --bar-h: 2rem;
+    }
+
+    #game-area {
+        grid-template-areas: "main players-area";
+        grid-template-columns: 6fr 4fr; /* --main-share stays 0.6 */
+    }
+
+    /* One 40% column now covers what the two 20% columns did. */
+    #game-area.island-view aside {
+        transform: translateX(-150%);
+    }
+
+    #turn-state {
+        -webkit-line-clamp: 1;
+    }
+
+    #scoring {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+    }
+
+    .goal-name {
+        white-space: nowrap;
     }
 }

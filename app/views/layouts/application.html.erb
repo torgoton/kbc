@@ -31,7 +31,7 @@
         <span id="app-name">KBC</span>
         <div id="dashboard-link-area">
           <button type="button" data-action="click->menu#toggle" class="hamburger-btn" aria-label="Menu">
-            &#9776; <%= Current.user.handle %> (<%= rating_badge(Current.user) %>)
+            &#9776; <span class="menu-handle"><%= Current.user.handle %> (<%= rating_badge(Current.user) %>)</span>
           </button>
           <ul class="hamburger-menu hidden" data-menu-target="menu">
             <li><%= link_to "Profile", profile_path, data: { action: "click->menu#close" } %></li>
@@ -42,6 +42,7 @@
             <li><%= link_to "Statistics", statistics_path, data: { action: "click->menu#close" } %></li>
             <li><%= link_to "Credits", credits_path, data: { action: "click->menu#close" } %></li>
             <%= yield :menu_items %>
+            <li><button type="button" data-action="click->menu#reload">Reload</button></li>
             <hr>
             <div id="logout_btn"><%= button_to "Log out", session_path, method: :delete, data: { turbo: false } %></div>
           </ul>
