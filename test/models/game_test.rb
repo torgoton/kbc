@@ -1447,6 +1447,7 @@ class GameTest < ActiveSupport::TestCase
   end
 
   test "broadcast_game_update query count does not grow with users or open tables" do
+    freeze_time # online checks are cached per second; a run crossing a second would query again
     game = Game.find(games(:game2player).id)
     count = lambda do
       queries = 0
