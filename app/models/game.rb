@@ -546,11 +546,11 @@ class Game < ApplicationRecord
   end
 
   # Just this game's row in each player's list, which keeps its place.
-  def broadcast_my_game_row
+  def broadcast_my_game_row(engine)
     @my_games_stale = false
     game_players.each do |gp|
       broadcast_replace_to("user_#{gp.user_id}", target: ActionView::RecordIdentifier.dom_id(self, :dashboard_row),
-        partial: "dashboard/my_game_row", locals: { game: self, viewer: gp.player })
+        partial: "dashboard/my_game_row", locals: { game: self, viewer: gp.player, engine: })
     end
   end
 
@@ -642,7 +642,7 @@ class Game < ApplicationRecord
     # A move within a turn changes no dashboard list; the turn passing or the game starting or ending does.
     case @my_games_stale
     when :list then broadcast_my_games
-    when :row then broadcast_my_game_row
+    when :row then broadcast_my_game_row(engine)
     end
   end
 
