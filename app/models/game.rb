@@ -149,7 +149,12 @@ class Game < ApplicationRecord
   # Every way the turn can pass ends in a current_player change. Remembered on save and sent on
   # commit, because saved_change_to_* only describes the last save of a transaction.
   after_save { @turn_passed = true if saved_change_to_current_player_id? }
-  after_save { @my_games_stale = true if saved_change_to_current_player_id? || saved_change_to_state? }
+  # What the players' dashboards need: :list when the game starts or ends, :row when only the turn passed.
+  after_save do
+    if saved_change_to_state? then @my_games_stale = :list
+    elsif saved_change_to_current_player_id? then @my_games_stale ||= :row
+    end
+  end
   after_commit :notify_turn
   after_rollback { @turn_passed = false }
 
@@ -540,6 +545,15 @@ class Game < ApplicationRecord
     end
   end
 
+  # Just this game's row in each player's list, which keeps its place.
+  def broadcast_my_game_row
+    @my_games_stale = false
+    game_players.each do |gp|
+      broadcast_replace_to("user_#{gp.user_id}", target: ActionView::RecordIdentifier.dom_id(self, :dashboard_row),
+        partial: "dashboard/my_game_row", locals: { game: self, viewer: gp.player })
+    end
+  end
+
   # Every dashboard list, for every user: for when a table opens, fills or goes away, or a game ends.
   def broadcast_dashboard_update
     broadcast_my_games
@@ -626,7 +640,10 @@ class Game < ApplicationRecord
     end
 
     # A move within a turn changes no dashboard list; the turn passing or the game starting or ending does.
-    broadcast_my_games if @my_games_stale
+    case @my_games_stale
+    when :list then broadcast_my_games
+    when :row then broadcast_my_game_row
+    end
   end
 
   def capture_snapshot
