@@ -346,10 +346,10 @@ class Game < ApplicationRecord
     silo_hexes.count { |row, col| (board_contents.neighbors(row, col) & mine).any? }
   end
 
-  def turn_state
+  def turn_state(engine = TurnEngine.new(self))
     return "Waiting for players" if waiting?
     return "Game has ended" if completed?
-    TurnEngine.new(self).turn_state
+    engine.turn_state
   end
 
   def turn_phase
@@ -557,7 +557,7 @@ class Game < ApplicationRecord
     ActiveRecord::Associations::Preloader.new(records: game_players.to_a, associations: :player).call
     association(:current_player).target = game_players.find { |gp| gp.id == current_player_id }
     instantiate
-    engine = TurnEngine.new(self)
+    engine = TurnEngine.for_display(self)
     scores = live_scores
 
     # public stuff
