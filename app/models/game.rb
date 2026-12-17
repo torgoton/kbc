@@ -149,6 +149,7 @@ class Game < ApplicationRecord
   # Every way the turn can pass ends in a current_player change. Remembered on save and sent on
   # commit, because saved_change_to_* only describes the last save of a transaction.
   after_save { @turn_passed = true if saved_change_to_current_player_id? }
+  after_save { @my_games_stale = true if saved_change_to_current_player_id? || saved_change_to_state? }
   after_commit :notify_turn
   after_rollback { @turn_passed = false }
 
@@ -528,12 +529,20 @@ class Game < ApplicationRecord
     @board
   end
 
-  def broadcast_dashboard_update
+  # The players' own game lists.
+  def broadcast_my_games
+    @my_games_stale = false
     game_players.each do |gp|
       user = gp.player
+      games = user.my_games.includes(:invited_user, current_player: :player, game_players: :player)
       broadcast_update_to("user_#{user.id}", target: "dashboard-my-games",
-        partial: "dashboard/my_games", locals: { games: user.my_games.includes(game_players: :player), viewer: user })
+        partial: "dashboard/my_games", locals: { games:, viewer: user })
     end
+  end
+
+  # Every dashboard list, for every user: for when a table opens, fills or goes away, or a game ends.
+  def broadcast_dashboard_update
+    broadcast_my_games
     User.where(approved: true).each do |user|
       broadcast_update_to("user_#{user.id}", target: "dashboard-waiting-games",
         partial: "dashboard/waiting_games", locals: { games: user.waiting_games, viewer: user })
@@ -544,7 +553,9 @@ class Game < ApplicationRecord
 
   def broadcast_game_update
     @board = nil # reset the board so we can re-construct it from the game state
-    game_players.reload # board markers and scores render before the per-player reloads below
+    game_players.reload
+    ActiveRecord::Associations::Preloader.new(records: game_players.to_a, associations: :player).call
+    association(:current_player).target = game_players.find { |gp| gp.id == current_player_id }
     instantiate
     engine = TurnEngine.new(self)
     scores = live_scores
@@ -585,55 +596,37 @@ class Game < ApplicationRecord
       partial: "games/log",
       locals: { game: self }
     )
+    # Each panel exists in two versions: the owner's own, and the masked one everybody else
+    # (opponents and observers) sees. Observers get the same HTML, so they add no rendering.
+    masked = game_players.to_h { |gp| [ gp.id, render_player_panel(gp, is_me: false, engine:, scores:) ] }
+
     # private stuff - each player
     game_players.each do |viewer|
-      viewer.reload
-      my_turn = viewer == current_player
       game_players.each do |displayed_player|
-        displayed_player.reload
+        is_me = viewer == displayed_player
         broadcast_update_to(
           "game_player_#{viewer.id}_private", # player's private channel
           target: "game_player_#{displayed_player.id}",
-          partial: "games/game_player",
-          locals: {
-            game: self,
-            player: displayed_player,
-            n: viewer == displayed_player ? 0 : 1,
-            is_me: viewer == displayed_player,
-            engine: engine,
-            scores: scores
-          }
+          html: is_me ? render_player_panel(viewer, is_me: true, engine:, scores:) : masked[displayed_player.id]
         )
       end
       broadcast_update_to(
         "game_player_#{viewer.id}_private",
         target: "end-turn-area",
         partial: "games/end_turn",
-        locals: { game: self, engine: engine, my_turn: my_turn, my_player: viewer }
+        locals: { game: self, engine: engine, my_turn: viewer == current_player, my_player: viewer }
       )
     end
 
     # public per-player panel - lets observers (non-players) see live updates,
     # masked exactly like a fresh page load would mask them (never a real hand,
     # except the current player's, which is publicly displayed per the rules).
-    game_players.each do |displayed_player|
-      broadcast_update_to(
-        "game_player_#{displayed_player.id}",
-        target: "game_player_#{displayed_player.id}",
-        partial: "games/game_player",
-        locals: {
-          game: self,
-          player: displayed_player,
-          n: 1,
-          is_me: false,
-          engine: engine,
-          scores: scores
-        }
-      )
+    masked.each do |id, html|
+      broadcast_update_to("game_player_#{id}", target: "game_player_#{id}", html:)
     end
 
-
-    broadcast_dashboard_update
+    # A move within a turn changes no dashboard list; the turn passing or the game starting or ending does.
+    broadcast_my_games if @my_games_stale
   end
 
   def capture_snapshot
@@ -661,9 +654,9 @@ class Game < ApplicationRecord
   # Per-round score totals ({ "0" => 12, ... }), one entry per completed round.
   # Missing ones are derived from move snapshots on first call and stored.
   def score_history
-    last_order = game_players.map(&:order).max
-    round_ends = moves.where(action: "end_turn").includes(:game_player).order(:order)
-                      .select { |m| m.game_player&.order == last_order }
+    # Not snapshot_before: it holds a whole board, and this runs on every move.
+    round_ends = moves.where(action: "end_turn", game_player: game_players.max_by(&:order)).order(:order)
+                      .select(:id, :game_id, :order, :scores_after).to_a
     round_ends.each { |m| m.update_column(:scores_after, totals_after(m)) if m.scores_after.nil? }
     history = round_ends.map(&:scores_after)
     history << scores.transform_values { |s| s["total"] } if state == "completed" && scores.present?
@@ -781,6 +774,11 @@ class Game < ApplicationRecord
   end
 
   private
+
+  def render_player_panel(player, is_me:, engine:, scores:)
+    ApplicationController.render(partial: "games/game_player", formats: [ :html ],
+      locals: { game: self, player:, n: is_me ? 0 : 1, is_me:, engine:, scores: })
+  end
 
   def notify_turn
     return unless @turn_passed && !@holding_turn_notice

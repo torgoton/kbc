@@ -1404,13 +1404,60 @@ class GameTest < ActiveSupport::TestCase
     assert_not move.reversible
   end
 
-  test "broadcast_game_update broadcasts dashboard update to participants" do
-    game = games(:game2player)
-    chris = users(:chris)
+  test "broadcast_game_update leaves dashboards alone when the turn has not passed" do
+    game = Game.find(games(:game2player).id)
+    game.update!(mandatory_count: 1)
 
-    assert_turbo_stream_broadcasts("user_#{chris.id}") do
-      game.broadcast_game_update
+    User.where(approved: true).each do |user|
+      assert_no_turbo_stream_broadcasts("user_#{user.id}") { game.broadcast_game_update }
     end
+  end
+
+  test "broadcast_game_update refreshes only the players' own game lists when the turn passes" do
+    game = Game.find(games(:game2player).id)
+    game.update!(current_player: game_players(:paula))
+
+    game.broadcast_game_update
+
+    [ users(:chris), users(:paula) ].each do |user|
+      assert_equal [ "dashboard-my-games" ], capture_turbo_stream_broadcasts("user_#{user.id}").map { |e| e["target"] }
+    end
+    (User.where(approved: true) - game.players).each { |user| assert_no_turbo_stream_broadcasts("user_#{user.id}") }
+  end
+
+  test "broadcast_game_update query count does not grow with users or open tables" do
+    game = Game.find(games(:game2player).id)
+    count = lambda do
+      queries = 0
+      counter = ->(*, payload) { queries += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+        Game.cache { Game.find(game.id).broadcast_game_update }
+      end
+      queries
+    end
+    count.call # fill in stored round scores
+    before = count.call
+    3.times do |i|
+      user = User.create!(email_address: "extra#{i}@example.com", handle: "extra#{i}", password: "password", approved: true)
+      Game.new(state: "waiting").tap { |g| g.add_player(user) }.save!
+    end
+
+    assert_equal before, count.call
+    assert_operator before, :<=, 20
+  end
+
+  test "an opponent and an observer are sent the same masked panel" do
+    game = games(:game2player)
+    chris, paula = game_players(:chris), game_players(:paula)
+    paula.update!(hand: [ "D" ])
+    game.update!(current_player: chris)
+
+    game.broadcast_game_update
+
+    panel = ->(stream) { capture_turbo_stream_broadcasts(stream).find { |e| e["target"] == "game_player_#{paula.id}" }.to_s }
+    assert_equal panel.call("game_player_#{paula.id}"), panel.call("game_player_#{chris.id}_private")
+    assert_not_includes panel.call("game_player_#{chris.id}_private"), "card-D"
+    assert_includes panel.call("game_player_#{paula.id}_private"), "card-D"
   end
 
   test "broadcast_game_update does not publish personalized player panels to the public game stream" do

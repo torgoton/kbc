@@ -1,7 +1,9 @@
 <h1>Game Log</h1>
-<% game.moves.includes(:game_player).order(created_at: :desc).each do |move| %>
-  <% next if move.message.blank? %>
-  <div class="move <%= move.game_player ? 'abcde'.chars[move.game_player.order] : 'system' %>">
-    <%= move.message %>
+<%# pluck: a Move also carries a snapshot of the whole board, too heavy to load for every line %>
+<% orders = game.game_players.to_h { |gp| [ gp.id, gp.order ] } %>
+<% game.moves.order(created_at: :desc).pluck(:game_player_id, :message).each do |game_player_id, message| %>
+  <% next if message.blank? %>
+  <div class="move <%= game_player_id ? 'abcde'.chars[orders[game_player_id]] : 'system' %>">
+    <%= message %>
   </div>
 <% end %>

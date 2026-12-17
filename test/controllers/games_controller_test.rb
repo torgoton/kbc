@@ -806,6 +806,14 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "join takes the table off everyone else's dashboard" do
+    bystander = User.create!(email_address: "by@example.com", handle: "bystander", password: "password", approved: true)
+
+    post join_game_url(games(:waiting_game))
+
+    assert_includes capture_turbo_stream_broadcasts("user_#{bystander.id}").map { |e| e["target"] }, "dashboard-waiting-games"
+  end
+
   test "join broadcasts game update so waiting players see the game start" do
     game = games(:waiting_game)
 
