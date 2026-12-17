@@ -8,7 +8,6 @@ env:
   clear:
     APP_HOST: uat.kbc.chrisschumann.dev
     VAPID_SUBJECT: https://uat.kbc.chrisschumann.dev
-    CABLE_POLLING_INTERVAL: 0.1
 
 volumes:
   - "kbc_uat_storage:/rails/storage"

@@ -19,7 +19,7 @@ production:
     database:
       writing: primary
   # How often new broadcasts are picked up: each live update waits up to this long.
-  polling_interval: <%= ENV["CABLE_POLLING_INTERVAL"].presence || "0.5" %>.seconds
+  polling_interval: 0.1.seconds
   # Messages only need to outlive a listener reconnect (~5 min, below); nothing replays them later.
   message_retention: 1.hour
   # Default is one immediate retry, after which the listener thread exits silently
