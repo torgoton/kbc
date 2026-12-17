@@ -42,6 +42,7 @@
             <li><%= link_to "Statistics", statistics_path, data: { action: "click->menu#close" } %></li>
             <li><%= link_to "Credits", credits_path, data: { action: "click->menu#close" } %></li>
             <%= yield :menu_items %>
+            <li><button type="button" data-action="click->menu#reload">Reload</button></li>
             <hr>
             <div id="logout_btn"><%= button_to "Log out", session_path, method: :delete, data: { turbo: false } %></div>
           </ul>

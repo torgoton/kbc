@@ -82,6 +82,16 @@ class PhoneLayoutTest < ApplicationSystemTestCase
     assert_selector "#current-action[data-type='paddock']", visible: false
   end
 
+  test "the menu's Reload does a full page load" do
+    open_game
+    page.execute_script("window.sameWindow = true")
+    find(".hamburger-btn").click
+    click_on "Reload"
+    assert_selector ".hamburger-menu", visible: :hidden
+    assert_selector ".score-container"
+    assert_not page.evaluate_script("!!window.sameWindow")
+  end
+
   private
 
   def open_game

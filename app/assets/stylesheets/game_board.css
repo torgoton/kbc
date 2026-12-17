@@ -1799,9 +1799,10 @@ button.temple-piece.selected {
 
 .side-card:not(.removed-terrain):not(.native-soil) .player-card {
     transform-origin: center;
-    /* deal-in flip, then a settling golden pulse */
+    /* deal-in flip, then a settling golden pulse. "backwards", not "both": keeping the 3D transform
+       after the flip left the card's picture blank on a phone (Firefox for Android). */
     animation:
-        fort-card-deal 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.25) both,
+        fort-card-deal 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards,
         fort-card-glow 1.8s ease-in-out 0.55s infinite;
 }
 
