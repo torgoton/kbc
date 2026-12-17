@@ -30,7 +30,8 @@ class Presence < ApplicationRecord
   belongs_to :user
   validates :kind, inclusion: { in: KINDS }
 
-  scope :fresh, -> { where(last_ping_at: FRESH_FOR.ago..) }
+  # Whole seconds, so repeated checks while rendering one page are query cache hits.
+  scope :fresh, -> { where(last_ping_at: FRESH_FOR.ago.floor..) }
 
   def self.online?(user_id, kind)
     fresh.exists?(user_id: user_id, kind: kind)

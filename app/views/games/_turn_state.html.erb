@@ -1,5 +1,5 @@
 <span class="turn-state-text">
-  <%= game.turn_state %>
+  <%= game.turn_state(engine) %>
   <span class="mandatory-count"><%= game.mandatory_count %></span>
   <span id="current-action"
     data-type="<%= game.current_action&.dig('type') %>"

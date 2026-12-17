@@ -5,7 +5,7 @@ module RatingHelper
   end
 
   def rated_list(game)
-    safe_join(game.players.map { |player|
+    safe_join(game.game_players.map(&:player).map { |player|
       safe_join([ "#{player.handle} (#{rating_badge(player)}) ", render("shared/presence_dot", user: player) ])
     }, ", ")
   end

@@ -1,0 +1,27 @@
+<%# Also sent alone, replacing the row in place, when the turn passes. %>
+<div id="<%= dom_id(game, :dashboard_row) %>" class="game-row <%= 'my-turn' if game.my_turn?(viewer) %>">
+  <% if game.playing? %>
+    <span class="pulser">
+      <% if game.my_turn?(viewer) %>
+        ●
+      <% else %>
+        &nbsp;
+      <% end %>
+    </span>
+  <% end %>
+  <%= link_to game_path(game) do %>
+    <span>
+      Game <%= game.id %> with <%= rated_list(game) %> &mdash; <%= game.turn_state(local_assigns[:engine] || TurnEngine.new(game)) %>
+      <% if game.speed_label %>
+        <span class="speed-badge"><%= game.speed_label %></span>
+      <% end %>
+    </span>
+  <% end %>
+  <div class="game-options"><%= game.playing? ? game.setup_label : game.options_label %></div>
+  <% if game.invited_user %>
+    <div class="game-options">Invited: <%= game.invited_user.handle %></div>
+  <% end %>
+  <% if game.waiting? && game.opener == viewer %>
+    <%= button_to "Cancel table", cancel_game_path(game), data: { turbo_confirm: "Cancel this table?" } %>
+  <% end %>
+</div>
