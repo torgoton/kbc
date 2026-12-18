@@ -84,6 +84,17 @@ class TurnEngine
     apply_tile_forfeit(owner)
   end
 
+  # Moves the piece at +from+ one hex to +to+ for +by+. A move is not a build: its Aftermath is
+  # only the tile forfeit, tile pickup and Mayors.
+  def move_piece(from, to, by:, action: "move_settlement", piece_name: "settlement", deliberate: true, payload: nil, message: nil)
+    destination = Coordinate.new(*to).to_key
+    record_move(action:, deliberate:, reversible: true, game_player: by, from: Coordinate.new(*from).to_key, to: destination,
+                payload:, message: message || "#{by.player.handle} moved their #{piece_name} to #{destination}")
+    @game.board_contents_will_change!
+    @game.board_contents.move_settlement(*from, *to)
+    after_piece_moved(by, *to)
+  end
+
   # --- Plateaus decree -------------------------------------------------------
   # Any build (a settlement, warrior, ship or wagon placed, nothing moved or removed) next to empty
   # mountains pauses for a choice: click a highlighted mountain to move the piece there, or click
@@ -124,18 +135,9 @@ class TurnEngine
     target = [ coordinate.row, coordinate.col ]
     unless target == from
       return "Not available" unless plateau_options(*from).include?(target)
-      @game.board_contents_will_change!
-      @game.board_contents.move_settlement(*from, *target)
-      record_move(
-        action: "plateau_move",
-        deliberate: false,
-        reversible: true,
-        game_player: player,
-        from: "[#{from[0]}, #{from[1]}]",
-        to: "[#{target[0]}, #{target[1]}]",
-        message: "#{player.player.handle} moved the settlement from [#{from[0]}, #{from[1]}] to the mountain at [#{target[0]}, #{target[1]}]"
-      )
-      after_piece_moved(player, *target) # Mayors is the only goal checked again: it counts the build and the move
+      # Mayors is the only goal checked again: it counts the build and the move.
+      move_piece(from, target, by: player, action: "plateau_move", deliberate: false,
+                 message: "#{player.player.handle} moved the settlement from [#{from[0]}, #{from[1]}] to the mountain at [#{target[0]}, #{target[1]}]")
     end
     pending = player.supply.delete("plateau")
     @reaction_done = pending["reaction_done"]
@@ -1585,28 +1587,6 @@ class TurnEngine
     current_phase.chosen_terrain || (player.hand_terrains.size == 1 ? player.hand_terrains.first : nil)
   end
 
-  def log_piece_movement_steps(action:, game_player:, from_row:, from_col:, path:, payload:, message_piece:)
-    current = Coordinate.new(from_row, from_col)
-    path.each do |to_row, to_col|
-      destination = Coordinate.new(to_row, to_col)
-
-      record_move(
-        action: action,
-        deliberate: true,
-        reversible: true,
-        game_player: game_player,
-        from: current.to_key,
-        to: destination.to_key,
-        payload: payload,
-        message: "#{game_player.player.handle} moved their #{message_piece} to #{destination.to_key}"
-      )
-      @game.board_contents_will_change!
-      @game.board_contents.move_settlement(current.row, current.col, destination.row, destination.col)
-      current = destination
-      after_piece_moved(game_player, current.row, current.col)
-    end
-  end
-
   # What every move of a piece already on the board triggers, at every step of a multi-hex move
   # (a move is not a build: no build goals).
   def after_piece_moved(game_player, row, col)
@@ -1621,7 +1601,7 @@ class TurnEngine
   # facing interface. Also called by the engine's own turn-level gestures
   # (select_action, end_turn, activate_fort_tile, ...) that no single phase owns.
   public :capture_undo_snapshot, :record_move, :advance_silo, :reset_to_mandatory, :apply_tile_forfeit,
-         :lock_terrain!, :apply_tile_pickup, :log_piece_movement_steps,
+         :lock_terrain!, :apply_tile_pickup,
          :check_families_goal, :check_ambassadors_goal, :check_shepherds_goal, :check_rovers_goal,
          :check_mayors_goal, :after_piece_placed, :after_piece_moved
 end
