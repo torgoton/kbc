@@ -735,26 +735,16 @@ class TurnPhase::SettlementMovePhase < TurnPhase
       from_row: from_coord.row, from_col: from_coord.col,
       board_contents: game.board_contents, player_order: game.current_player.order, hand: hand_arg
     ).include?([ row, col ])
-    engine.record_move(
-      action: "move_settlement",
-      deliberate: true,
-      reversible: true,
-      from: from,
-      to: Coordinate.new(row, col).to_key,
-      payload: { "tile_klass" => tile_klass },
-      message: "#{game.current_player.player.handle} moved a settlement to [#{row}, #{col}]"
-    )
-    game.board_contents_will_change!
-    game.board_contents.move_settlement(*from_coord, row, col)
     phase_result = transition(
       TurnPhase::Events::DestinationChosen.new,
       TurnPhase::Facts::DestinationChoice.new(
         next_phase: TurnPhase::MandatoryBuildPhase.new(chosen_terrain: game.turn_phase.chosen_terrain)
       )
     )
+    # The action is over before the move's Aftermath, so the tile forfeit sees it as used.
     game.turn_phase = phase_result.next_phase
     game.current_player.mark_tile_used!(tile_klass)
-    engine.after_piece_moved(game.current_player, row, col)
+    engine.move_piece(from_coord.to_a, [ row, col ], by: game.current_player, payload: { "tile_klass" => tile_klass })
   end
 
   def transition(event, facts)
@@ -841,14 +831,7 @@ class TurnPhase::ResettlementPhase < TurnPhase
       else
         TurnPhase::ResettlementPhase.new(budget: new_budget, moves: new_moves)
       end
-    engine.log_piece_movement_steps(
-      action: "move_settlement",
-      game_player: game.current_player,
-      from_row: from_coord.row, from_col: from_coord.col,
-      path: [ [ row, col ] ],
-      payload: { "tile_klass" => tile_klass },
-      message_piece: "settlement"
-    )
+    engine.move_piece(from_coord.to_a, [ row, col ], by: game.current_player, payload: { "tile_klass" => tile_klass })
     if new_budget <= 0
       game.current_player.mark_tile_used!(tile_klass)
       game.turn_phase = next_phase
@@ -928,11 +911,10 @@ module TurnPhase::MeepleOrchestration
     if from
       # complete a ship or wagon move to destination
       return "Not available" unless engine.legal_targets.include?([ row, col ])
-      movement_result = case tile_obj.meeple_kind
-      when "ship"  then move_ship(row, col, game_player, tile_klass:, engine:)
-      when "wagon" then move_wagon(row, col, game_player, tile_klass:, engine:)
-      end
-      return movement_result if movement_result.is_a?(String)
+      kind = tile_obj.meeple_kind
+      source = Coordinate.from_key(from).to_a
+      meeple_phase_after_step(row, col, tile_klass, engine:)
+      engine.move_piece(source, [ row, col ], by: game_player, action: "move_#{kind}", piece_name: kind, payload: { "klass" => tile_klass })
       movement_step = true
     elsif game.board_contents.wagon_at?(row, col) &&
           game.board_contents.player_at(row, col) == game_player.order
@@ -1016,34 +998,6 @@ module TurnPhase::MeepleOrchestration
   end
 
   private
-
-  def move_ship(row, col, game_player, tile_klass:, engine:)
-    from_coord = Coordinate.from_key(from)
-    meeple_phase_after_step(row, col, tile_klass, engine:)
-
-    engine.log_piece_movement_steps(
-      action: "move_ship",
-      game_player: game_player,
-      from_row: from_coord.row, from_col: from_coord.col,
-      path: [ [ row, col ] ],
-      payload: { "klass" => tile_klass },
-      message_piece: "ship"
-    )
-  end
-
-  def move_wagon(row, col, game_player, tile_klass:, engine:)
-    from_coord = Coordinate.from_key(from)
-    meeple_phase_after_step(row, col, tile_klass, engine:)
-
-    engine.log_piece_movement_steps(
-      action: "move_wagon",
-      game_player: game_player,
-      from_row: from_coord.row, from_col: from_coord.col,
-      path: [ [ row, col ] ],
-      payload: { "klass" => tile_klass },
-      message_piece: "wagon"
-    )
-  end
 
   # A ship/wagon move step never swaps the phase before this runs, so
   # budget/type/klass_name read from self (the phase currently dispatching the
@@ -1537,11 +1491,7 @@ class TurnPhase::SiloPhase < TurnPhase
     elsif from.nil?
       return select_source(row, col, engine)
     else
-      from_row, from_col = Coordinate.from_key(from).to_a
-      engine.log_piece_movement_steps(
-        action: "move_settlement", game_player: game_player, from_row:, from_col:,
-        path: [ [ row, col ] ], payload: { "tile_klass" => "SiloAction" }, message_piece: "settlement"
-      )
+      engine.move_piece(Coordinate.from_key(from).to_a, [ row, col ], by: game_player, payload: { "tile_klass" => "SiloAction" })
     end
     game.turn_phase = with_remaining(remaining - 1)
     game_player.save # advance_silo may finish the game, whose broadcast reloads players
