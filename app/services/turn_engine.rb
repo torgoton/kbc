@@ -15,19 +15,17 @@ class TurnEngine
   end
 
   def click(coordinate)
-    action do
-      next resolve_plateau(coordinate) if plateau_pending?
-      before = @game.board_contents.settlements_for(@game.current_player.order)
-      result = @game.turn_phase.click(coordinate, self)
-      next result if !result.is_a?(String) && offer_plateau(before) # reactions wait for the choice
-      open_reactions!
-      result
-    end
+    return resolve_plateau(coordinate) if plateau_pending?
+    before = @game.board_contents.settlements_for(@game.current_player.order)
+    result = @game.turn_phase.click(coordinate, self)
+    return result if !result.is_a?(String) && offer_plateau(before) # reactions wait for the choice
+    open_reactions!
+    result
   end
 
   # Popup gestures on the player's own meeple (remove it, or pick it up to move).
-  def remove_meeple(coordinate) = action { @game.turn_phase.remove_meeple(coordinate, self) }
-  def select_meeple(coordinate) = action { @game.turn_phase.select_meeple(coordinate, self) }
+  def remove_meeple(coordinate) = @game.turn_phase.remove_meeple(coordinate, self)
+  def select_meeple(coordinate) = @game.turn_phase.select_meeple(coordinate, self)
 
   # --- Board mutation ----------------------------------------------------------
   # How a Sub-phase changes the board. Each method logs the move, marks the board changed,
@@ -164,7 +162,6 @@ class TurnEngine
 
   def skip_canoe
     return "Not allowed" unless @game.turn_phase.type == "canoe" && !plateau_pending?
-    capture_undo_snapshot
     record_move(
       action: "skip_canoe",
       deliberate: true,
@@ -182,7 +179,6 @@ class TurnEngine
     log_canoe_start(phase.holders)
     @game.interrupts = reaction_frames(phase.resume, phase.holders)
     advance_reactions!
-    @game.save
   end
 
   def finish_reaction!
@@ -190,8 +186,6 @@ class TurnEngine
   end
 
   def activate_outpost
-    capture_undo_snapshot
-    @game.instantiate
     game_player = @game.current_player
     return "No outpost tile" unless game_player.find_unused_tile("OutpostTile")
     return "Not in build action" unless build_action?
@@ -204,14 +198,10 @@ class TurnEngine
     )
     game_player.mark_tile_used!("OutpostTile")
     @game.turn_phase = @game.turn_phase.with_outpost_active
-    game_player.save
-    @game.save
   end
 
   def activate_fort_tile
     return "Not available" if plateau_pending?
-    capture_undo_snapshot
-    @game.instantiate
     game_player = @game.current_player
     return "Not available" unless @game.turn_phase.mandatory_build?
     return "Not available" unless game_player.find_unused_tile("FortTile")
@@ -246,14 +236,11 @@ class TurnEngine
     )
 
     @game.turn_phase = TurnPhase::FortPhase.new(fort_terrain: drawn_card, chosen_terrain: @game.turn_phase.chosen_terrain)
-    @game.save
   end
 
   # Cathedral's modal: "add" 1 to the count (ends the action) or "build" with it. Both log a
   # deliberate selection plus the choice, so one undo removes them together.
   def activate_cathedral(mode)
-    capture_undo_snapshot
-    @game.instantiate
     game_player = @game.current_player
     tile = game_player.find_unused_tile("CathedralTile")
     return "Not available" unless tile && tile_activatable?(tile) && %w[add build].include?(mode)
@@ -268,8 +255,6 @@ class TurnEngine
       message: "#{game_player.player.handle} selected the cathedral action"
     )
     begin_cathedral(game_player, mode)
-    game_player.save
-    @game.save
   end
 
   # Cathedral's action once chosen (directly, or copied by Bazaar).
@@ -348,8 +333,6 @@ class TurnEngine
 
   # Spy Network acts like the tile it uses, as Bazaar does, but uses up the Spy Network tile.
   def activate_spy(target_klass, mode = nil, via = nil)
-    capture_undo_snapshot
-    @game.instantiate
     game_player = @game.current_player
     spy = game_player.find_unused_tile("SpyNetworkTile")
     return "Not available" unless spy && tile_activatable?(spy)
@@ -376,16 +359,12 @@ class TurnEngine
     game_player.supply["copy_via"] = "SpyNetworkTile"
     begin_copied_action(game_player, target_klass, mode)
     game_player.clear_copy! if @game.turn_phase.mandatory_build? # nothing left to do
-    game_player.save
-    @game.save
   end
 
   # Bazaar acts like the tile it copies: its name stands for the Bazaar tile while that action
   # runs (GamePlayer#find_unused_tile / mark_tile_used!). Logged as a deliberate selection plus
   # the choice, so one undo removes both.
   def activate_bazaar(target_klass, mode = nil)
-    capture_undo_snapshot
-    @game.instantiate
     game_player = @game.current_player
     bazaar = game_player.find_unused_tile("BazaarTile")
     return "Not available" unless bazaar && tile_activatable?(bazaar)
@@ -411,15 +390,12 @@ class TurnEngine
     game_player.supply["bazaar_copy"] = target_klass
     begin_copied_action(game_player, target_klass, mode)
     game_player.clear_copy! if @game.turn_phase.mandatory_build? # nothing left to do
-    game_player.save
-    @game.save
   end
 
   def select_action(type)
     return "Not available" if plateau_pending?
     klass_name = tile_klass_name_for_type(type)
     return "Not available" unless tile_phase_open?
-    capture_undo_snapshot
     payload = { "klass" => klass_name }
     tile_klass = Tiles::Tile.for_klass(klass_name)
     tile_obj = tile_klass&.new(0)
@@ -438,7 +414,6 @@ class TurnEngine
       TurnPhase::Facts::TileActionSelection.new(selected_phase: selected_phase)
     )
     @game.turn_phase = phase_result.next_phase
-    @game.save
   end
 
   # The phase a tile's action runs in, or an error string. Shared by selecting a tile and by
@@ -507,7 +482,6 @@ class TurnEngine
 
   def end_tile_action
     return "Not available" if plateau_pending?
-    @game.instantiate
     game_player = @game.current_player
     return end_silo_choice(game_player) if @game.turn_phase.type == "silo"
     tile_klass_name = current_action_tile_klass
@@ -519,8 +493,6 @@ class TurnEngine
 
     game_player.mark_tile_used!(tile_klass_name)
     reset_to_mandatory
-    game_player.save
-    @game.save
   end
 
   # Before the first build, ending the action cancels the selection (as an undo would). After
@@ -529,7 +501,6 @@ class TurnEngine
     last = @game.moves.where(deliberate: true).order(:id).last
     return undo_last_move if last&.action == "select_action"
 
-    capture_undo_snapshot
     record_move(
       action: "end_tile_action",
       deliberate: true,
@@ -538,8 +509,6 @@ class TurnEngine
     )
     game_player.mark_tile_used!(klass_name)
     reset_to_mandatory
-    game_player.save
-    @game.save
   end
 
   def tile_activatable?(tile)
@@ -720,10 +689,8 @@ class TurnEngine
     return "Not available" if plateau_pending?
     return end_silo_turn(@game.current_player) if @game.turn_phase.type == "silo"
     return end_volcano_turn(@game.current_player) if @game.turn_phase.type == "volcano"
-    capture_undo_snapshot
     Rails.logger.debug("END TURN REQUESTED on GAME #{@game.id}")
     Rails.logger.debug(" - current player #{@game.current_player.inspect}")
-    @game.instantiate
     game_player = @game.current_player
     apply_clock!(game_player) if @game.timed?
     card_discarded = game_player.hand
@@ -792,14 +759,10 @@ class TurnEngine
   def choose_temple_piece(piece)
     choices = temple_piece_choices
     return "Not available" unless choices.size > 1 && choices.include?(piece)
-    capture_undo_snapshot
-    @game.instantiate
     game_player = @game.current_player
     record_move(action: "choose_temple_piece", deliberate: true, reversible: true, payload: { "piece" => piece },
                 message: "#{game_player.player.handle} will build a #{piece} from Temple next")
     game_player.supply["temple_pick"] = piece
-    game_player.save
-    @game.save
     nil
   end
 
@@ -807,8 +770,6 @@ class TurnEngine
   def silo_choice(mode)
     phase = @game.turn_phase
     return "Not available" unless phase.type == "silo" && phase.mode.nil? && %w[build move skip].include?(mode)
-    capture_undo_snapshot
-    @game.instantiate
     game_player = @game.current_player
     handle = game_player.player.handle
     label = "Silo #{phase.silo} (of #{phase.of})"
@@ -820,14 +781,12 @@ class TurnEngine
       record_move(action: "silo_choose", deliberate: true, reversible: true, payload: { "mode" => mode },
                   message: "#{handle} chose to #{mode} for #{label}")
       @game.turn_phase = phase.with_mode(mode)
-      @game.save
     end
   end
 
   # End action: stops this Silo's build or move early.
   def end_silo_choice(game_player)
     return "Not allowed" unless @game.turn_phase.tile_action_endable?
-    capture_undo_snapshot
     record_move(action: "silo_end", deliberate: true, reversible: true,
                 message: "#{game_player.player.handle} ended the Silo #{@game.turn_phase.mode}")
     finish_silo(@game.turn_phase)
@@ -836,7 +795,6 @@ class TurnEngine
   # End turn: hands the Silo round on once the player's last Silo is spent.
   def end_silo_turn(game_player)
     return "Not allowed" unless @game.turn_phase.action_spent?
-    capture_undo_snapshot
     record_move(action: "silo_end_turn", deliberate: true, reversible: true,
                 message: "#{game_player.player.handle} ended their Silo turn")
     advance_silo
@@ -905,7 +863,6 @@ class TurnEngine
   # End turn: next player in order with pieces to remove, else the game ends.
   def end_volcano_turn(game_player)
     return "Not allowed" unless @game.turn_phase.action_spent?
-    capture_undo_snapshot
     record_move(action: "volcano_end_turn", deliberate: true, reversible: true,
                 message: "#{game_player.player.handle} ended their Volcano turn")
     nxt = @game.game_players.in_player_order.find do |gp|
@@ -1004,21 +961,27 @@ class TurnEngine
 
   private
 
-  # The frame of every board gesture: the undo snapshot, the board loaded, one object per player,
-  # and then either everything saved in one transaction, or, if the gesture was refused (a String
-  # result), nothing at all.
+  # The frame of every player action: the undo snapshot, the board loaded, one object per player,
+  # and then either everything saved in one transaction, or, if the action was refused (a String
+  # result), nothing at all. An action called from inside another (undo, from ending an action)
+  # runs in the outer one's frame.
   def action
-    result = nil
-    ActiveRecord::Base.transaction(requires_new: true) do
-      capture_undo_snapshot
-      @game.instantiate
-      @game.link_current_player!
-      result = yield
-      raise ActiveRecord::Rollback if result.is_a?(String)
-      @game.game_players.each { |gp| gp.save! if gp.changed? }
-      @game.save!
+    return yield if @acting
+    begin
+      @acting = true
+      result = nil
+      ActiveRecord::Base.transaction(requires_new: true) do
+        capture_undo_snapshot
+        @game.instantiate
+        result = yield
+        raise ActiveRecord::Rollback if result.is_a?(String)
+        @game.game_players.each { |gp| gp.save! if gp.changed? }
+        @game.save!
+      end
+      result
+    ensure
+      @acting = false
     end
-    result.is_a?(String) ? result : true
   end
 
   # Snapshot of pre-action game state, attached to the deliberate Move an action
@@ -1030,6 +993,7 @@ class TurnEngine
   def capture_undo_snapshot
     @snapshot_before = @game.capture_snapshot
     @game.game_players.reset
+    @game.link_current_player!
   end
 
   # Fischer-with-cap clock accounting for the mover at end_turn: deduct time
@@ -1595,6 +1559,16 @@ class TurnEngine
     apply_tile_pickup(game_player, row, col)
     check_mayors_goal(game_player, row)
   end
+
+  # Every player action runs in the action frame (see #action).
+  module Framed
+    %i[click remove_meeple select_meeple select_action end_tile_action end_turn undo_last_move undo_max
+       activate_outpost activate_fort_tile activate_cathedral activate_bazaar activate_spy
+       skip_canoe confirm_canoe silo_choice choose_temple_piece].each do |name|
+      define_method(name) { |*args, **kw| action { super(*args, **kw) } }
+    end
+  end
+  prepend Framed
 
   # The turn steps a Sub-phase's #click calls besides place_piece / remove_piece / move_piece:
   # logging a step that changes no piece, and moving the turn on. Defined among the privates above.
