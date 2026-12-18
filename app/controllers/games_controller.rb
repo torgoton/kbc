@@ -250,8 +250,7 @@ class GamesController < ApplicationController
 
   def remove_meeple
     coord = Coordinate.new(params[:row], params[:col])
-    engine = TurnEngine.new(@game)
-    @game.turn_phase.remove_meeple(coord, engine)
+    TurnEngine.new(@game).remove_meeple(coord)
     respond_to do |format|
       format.html { head :no_content }
       format.turbo_stream { head :no_content }
@@ -260,8 +259,7 @@ class GamesController < ApplicationController
 
   def select_meeple
     coord = Coordinate.new(params[:row], params[:col])
-    engine = TurnEngine.new(@game)
-    @game.turn_phase.select_meeple(coord, engine)
+    TurnEngine.new(@game).select_meeple(coord)
     respond_to do |format|
       format.html { head :no_content }
       format.turbo_stream { head :no_content }

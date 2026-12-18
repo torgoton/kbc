@@ -16,7 +16,7 @@ class Tiles::BonusTileLossTest < ActiveSupport::TestCase
     tiles = froms.map { |f| { "klass" => parent, "from" => f, "used" => false } }
     @chris.update!(tiles: tiles + [ { "klass" => bonus, "from" => nil, "used" => false } ])
     @game.instantiate
-    TurnEngine.new(@game).apply_tile_forfeit(@chris)
+    TurnEngine.new(@game).send(:apply_tile_forfeit, @chris)
     @chris.tiles.map { |t| t["klass"] }
   end
 
