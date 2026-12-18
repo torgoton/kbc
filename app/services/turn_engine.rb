@@ -29,6 +29,39 @@ class TurnEngine
   def remove_meeple(coordinate) = action { @game.turn_phase.remove_meeple(coordinate, self) }
   def select_meeple(coordinate) = action { @game.turn_phase.select_meeple(coordinate, self) }
 
+  # --- Board mutation ----------------------------------------------------------
+  # How a Sub-phase changes the board. Each method logs the move, marks the board changed,
+  # updates supply and runs the Aftermath; the Sub-phase only picks the hex and what comes next.
+
+  PLACED = { warrior: "a warrior", ship: "their ship", wagon: "their wagon", city_hall: "their City Hall",
+             wall: "a stone wall", scout: "a Scout" }.freeze
+
+  # Places a piece of +kind+ for +by+ on +hexes+ (one hex, or a City Hall's cluster, centre first).
+  # A settlement may be an owed Temple +piece+, which is not drawn from supply; +card+ is the terrain
+  # card it was built with. Walls and Scouts are not builds, so they have no Aftermath.
+  def place_piece(kind, hexes, by:, tile_klass: nil, piece: nil, card: nil)
+    row, col = hexes.first
+    return build_settlement(by, row, col, card || @game.board_contents.terrain_at(row, col), tile_klass:, piece:) if kind == :settlement
+    record_move(action: "place_#{kind}", deliberate: true, reversible: true, game_player: by, to: "[#{row}, #{col}]",
+                payload: (tile_klass && { "klass" => tile_klass }),
+                message: "#{by.player.handle} placed #{PLACED.fetch(kind)} at [#{row}, #{col}]")
+    @game.board_contents_will_change!
+    case kind
+    when :wall
+      @game.board_contents.place_wall(row, col)
+      @game.stone_walls -= 1
+    when :scout
+      @game.board_contents.place_scout(row, col, by.order)
+    when :city_hall
+      hexes.each { |r, c| @game.board_contents.place_city_hall_hex(r, c, by.order) }
+      by.decrement_city_hall_supply!
+    else
+      @game.board_contents.public_send("place_#{kind}", row, col, by.order)
+      by.public_send("decrement_#{kind}_supply!")
+    end
+    after_piece_placed(by, hexes) unless kind.in?(%i[wall scout])
+  end
+
   # --- Plateaus decree -------------------------------------------------------
   # Any build (a settlement, warrior, ship or wagon placed, nothing moved or removed) next to empty
   # mountains pauses for a choice: click a highlighted mountain to move the piece there, or click
@@ -1048,7 +1081,7 @@ class TurnEngine
     tile&.dig("klass") || "#{type.capitalize}Tile"
   end
 
-  def build_on_terrain(terrain, row, col, game_player, tile_klass: nil, piece: nil)
+  def build_settlement(game_player, row, col, terrain, tile_klass: nil, piece: nil)
     owed = piece.present? # a set-aside Temple piece is not drawn from the settlement supply
     payload = { "card" => terrain }
     payload["tile_klass"] = tile_klass if tile_klass
@@ -1070,16 +1103,19 @@ class TurnEngine
     )
     @game.board_contents_will_change!
     @game.board_contents.restore_piece(piece, row, col, game_player.order)
-    after_piece_placed(game_player, row, col, terrain)
+    after_piece_placed(game_player, [ [ row, col ] ], terrain)
   end
 
-  # Goal scoring and tile pickup shared by every piece placement (settlement, warrior, wagon, ship).
-  def after_piece_placed(game_player, row, col, terrain = @game.board_contents.terrain_at(row, col))
-    check_ambassadors_goal(game_player, row, col)
-    check_shepherds_goal(game_player, row, col, terrain)
-    check_rovers_goal(game_player, row, col)
-    check_mayors_goal(game_player, row)
-    apply_tile_pickup(game_player, row, col)
+  # The Aftermath of a build (settlement, warrior, wagon, ship, City Hall): goals decided at each
+  # hex, Mayors once per row, then tile pickup.
+  def after_piece_placed(game_player, hexes, terrain = nil)
+    hexes.each do |row, col|
+      check_ambassadors_goal(game_player, row, col)
+      check_shepherds_goal(game_player, row, col, terrain || @game.board_contents.terrain_at(row, col))
+      check_rovers_goal(game_player, row, col)
+    end
+    hexes.map(&:first).uniq.each { |row| check_mayors_goal(game_player, row) }
+    hexes.each { |row, col| apply_tile_pickup(game_player, row, col) }
   end
 
   # A settlement set aside by Temple holds the ending off until it is built.
@@ -1554,7 +1590,7 @@ class TurnEngine
   # facing interface. Also called by the engine's own turn-level gestures
   # (select_action, end_turn, activate_fort_tile, ...) that no single phase owns.
   public :capture_undo_snapshot, :record_move, :advance_silo, :reset_to_mandatory, :apply_tile_forfeit,
-         :lock_terrain!, :build_on_terrain, :apply_tile_pickup, :log_piece_movement_steps,
+         :lock_terrain!, :apply_tile_pickup, :log_piece_movement_steps,
          :check_families_goal, :check_ambassadors_goal, :check_shepherds_goal, :check_rovers_goal,
          :check_mayors_goal, :after_piece_placed, :after_piece_moved
 end
