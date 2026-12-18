@@ -62,6 +62,28 @@ class TurnEngine
     after_piece_placed(by, hexes) unless kind.in?(%i[wall scout])
   end
 
+  REMOVED = { "warrior" => "a warrior", "ship" => "their ship", "wagon" => "their wagon" }.freeze
+
+  # Takes the piece at +at+ off the board, acting as +by+ (who may not be its owner). The piece
+  # goes back to its owner's supply, is set aside for Temple (which holds the ending off), or is
+  # discarded (Volcano). The owner may lose tiles the piece was next to.
+  def remove_piece(at, by:, to: :supply, action: nil, message: nil, payload: nil)
+    row, col = at
+    piece = @game.board_contents.meeple_at(row, col) # nil: a settlement
+    owner = @game.game_players.find { |gp| gp.order == @game.board_contents.player_at(row, col) }
+    record_move(action: action || "remove_#{piece}", deliberate: true, reversible: true, game_player: by,
+                from: "[#{row}, #{col}]", payload: payload,
+                to: (to == :set_aside ? "set_aside" : ("player_#{owner.order}_supply" if to == :supply && owner != by)),
+                message: message || "#{by.player.handle} removed #{REMOVED.fetch(piece)} from [#{row}, #{col}]")
+    @game.board_contents_will_change!
+    @game.board_contents.remove(row, col)
+    case to
+    when :supply then owner.return_piece_to_supply!(piece)
+    when :set_aside then set_aside(owner, piece || "settlement")
+    end
+    apply_tile_forfeit(owner)
+  end
+
   # --- Plateaus decree -------------------------------------------------------
   # Any build (a settlement, warrior, ship or wagon placed, nothing moved or removed) next to empty
   # mountains pauses for a choice: click a highlighted mountain to move the piece there, or click
@@ -1116,6 +1138,15 @@ class TurnEngine
     end
     hexes.map(&:first).uniq.each { |row| check_mayors_goal(game_player, row) }
     hexes.each { |row, col| apply_tile_pickup(game_player, row, col) }
+  end
+
+  # An empty supply with nothing set aside means this player triggered the ending; a set-aside
+  # settlement withdraws that trigger until it is built.
+  def set_aside(game_player, piece)
+    if piece == "settlement" && game_player.settlements_remaining.zero? && game_player.set_aside_settlements_count.zero? && @game.end_trigger_count.positive?
+      @game.end_trigger_count -= 1
+    end
+    game_player.set_aside_settlement!(piece)
   end
 
   # A settlement set aside by Temple holds the ending off until it is built.
