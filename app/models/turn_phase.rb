@@ -964,18 +964,9 @@ module TurnPhase::MeepleOrchestration
     tile = game_player.find_unused_tile(tile_klass)
     return "Not available" unless tile
 
-    if game.board_contents.warrior_at?(row, col) &&
-       game.board_contents.player_at(row, col) == game_player.order
-      remove_warrior(row, col, game_player, tile_klass:, engine:)
-    elsif game.board_contents.ship_at?(row, col) &&
-          game.board_contents.player_at(row, col) == game_player.order
-      remove_ship(row, col, game_player, tile_klass:, engine:)
-    elsif game.board_contents.wagon_at?(row, col) &&
-          game.board_contents.player_at(row, col) == game_player.order
-      remove_wagon(row, col, game_player, tile_klass:, engine:)
-    else
-      return "Not available"
-    end
+    return "Not available" unless game.board_contents.meeple_at(row, col) &&
+      game.board_contents.player_at(row, col) == game_player.order
+    engine.remove_piece([ row, col ], by: game_player, payload: { "klass" => tile_klass })
 
     game_player.mark_tile_used!(tile_klass)
     engine.reset_to_mandatory
@@ -1026,40 +1017,6 @@ module TurnPhase::MeepleOrchestration
 
   private
 
-  def remove_warrior(row, col, game_player, tile_klass:, engine:)
-    engine.record_move(
-      action: "remove_warrior",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      from: "[#{row}, #{col}]",
-      payload: { "klass" => tile_klass },
-      message: "#{game_player.player.handle} removed a warrior from [#{row}, #{col}]"
-    )
-    game = engine.game
-    game.board_contents_will_change!
-    game.board_contents.remove(row, col)
-    game_player.increment_warrior_supply!
-    engine.apply_tile_forfeit(game_player)
-  end
-
-  def remove_ship(row, col, game_player, tile_klass:, engine:)
-    engine.record_move(
-      action: "remove_ship",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      from: "[#{row}, #{col}]",
-      payload: { "klass" => tile_klass },
-      message: "#{game_player.player.handle} removed their ship from [#{row}, #{col}]"
-    )
-    game = engine.game
-    game.board_contents_will_change!
-    game.board_contents.remove(row, col)
-    game_player.increment_ship_supply!
-    engine.apply_tile_forfeit(game_player)
-  end
-
   def move_ship(row, col, game_player, tile_klass:, engine:)
     from_coord = Coordinate.from_key(from)
     meeple_phase_after_step(row, col, tile_klass, engine:)
@@ -1072,23 +1029,6 @@ module TurnPhase::MeepleOrchestration
       payload: { "klass" => tile_klass },
       message_piece: "ship"
     )
-  end
-
-  def remove_wagon(row, col, game_player, tile_klass:, engine:)
-    engine.record_move(
-      action: "remove_wagon",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      from: "[#{row}, #{col}]",
-      payload: { "klass" => tile_klass },
-      message: "#{game_player.player.handle} removed their wagon from [#{row}, #{col}]"
-    )
-    game = engine.game
-    game.board_contents_will_change!
-    game.board_contents.remove(row, col)
-    game_player.increment_wagon_supply!
-    engine.apply_tile_forfeit(game_player)
   end
 
   def move_wagon(row, col, game_player, tile_klass:, engine:)
@@ -1274,21 +1214,11 @@ class TurnPhase::TargetedRemovalPhase < TurnPhase
     tile_used = phase_result.action_completed
     meeple = game.board_contents.meeple_at(row, col)
 
-    engine.record_move(
-      action: "remove_settlement",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      from: "[#{row}, #{col}]",
-      to: "player_#{owner_order}_supply",
+    engine.remove_piece(
+      [ row, col ], by: game_player, action: "remove_settlement",
       payload: { "owner_order" => owner_order, "tile_used" => tile_used, "meeple" => meeple },
       message: "#{game_player.player.handle} removed a #{meeple || 'settlement'} of #{owner.player.handle} from [#{row}, #{col}]"
     )
-
-    game.board_contents_will_change!
-    game.board_contents.remove(row, col)
-    owner.return_piece_to_supply!(meeple)
-    engine.apply_tile_forfeit(owner)
 
     if tile_used
       game_player.mark_tile_used!(tile_klass_name)
@@ -1435,25 +1365,8 @@ class TurnPhase::SetAsidePhase < TurnPhase
     return "No Temple tile" unless game_player.find_unused_tile(tile_klass_name)
     return "Not available" unless engine.legal_targets.include?([ row, col ])
 
-    engine.record_move(
-      action: "set_aside_settlement",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      from: "[#{row}, #{col}]",
-      to: "set_aside",
-      message: "#{game_player.player.handle} set aside a settlement from [#{row}, #{col}]"
-    )
-    piece = %w[wagon ship warrior].find { |kind| game.board_contents.public_send("#{kind}_at?", row, col) } || "settlement"
-    game.board_contents_will_change!
-    game.board_contents.remove(row, col)
-    # An empty supply with nothing set aside means this player triggered the ending; a set-aside
-    # settlement withdraws that trigger until it is built.
-    if piece == "settlement" && game_player.settlements_remaining.zero? && game_player.set_aside_settlements_count.zero? && game.end_trigger_count.positive?
-      game.end_trigger_count -= 1
-    end
-    game_player.set_aside_settlement!(piece)
-    engine.apply_tile_forfeit(game_player)
+    engine.remove_piece([ row, col ], by: game_player, to: :set_aside, action: "set_aside_settlement",
+                        message: "#{game_player.player.handle} set aside a settlement from [#{row}, #{col}]")
     game_player.mark_tile_used!(tile_klass_name)
     engine.reset_to_mandatory
   end
@@ -1709,18 +1622,8 @@ class TurnPhase::VolcanoPhase < TurnPhase
     return "Not available" unless engine.legal_targets.include?([ row, col ])
     game_player = game.current_player
     meeple = game.board_contents.meeple_at(row, col)
-    engine.record_move(
-      action: "volcano_remove",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      from: "[#{row}, #{col}]",
-      payload: { "meeple" => meeple },
-      message: "#{game_player.player.handle} removed a #{meeple || 'settlement'} from [#{row}, #{col}] (Volcano)"
-    )
-    game.board_contents_will_change!
-    game.board_contents.remove(row, col)
-    engine.apply_tile_forfeit(game_player)
+    engine.remove_piece([ row, col ], by: game_player, to: :discard, action: "volcano_remove", payload: { "meeple" => meeple },
+                        message: "#{game_player.player.handle} removed a #{meeple || 'settlement'} from [#{row}, #{col}] (Volcano)")
     game.turn_phase = self.class.new(remaining: remaining - 1)
   end
 end
