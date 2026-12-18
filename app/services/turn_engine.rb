@@ -15,13 +15,19 @@ class TurnEngine
   end
 
   def click(coordinate)
-    return resolve_plateau(coordinate) if plateau_pending?
-    before = @game.board_contents.settlements_for(@game.current_player.order)
-    result = @game.turn_phase.click(coordinate, self)
-    return result if !result.is_a?(String) && offer_plateau(before) # reactions wait for the choice
-    open_reactions!
-    result
+    action do
+      next resolve_plateau(coordinate) if plateau_pending?
+      before = @game.board_contents.settlements_for(@game.current_player.order)
+      result = @game.turn_phase.click(coordinate, self)
+      next result if !result.is_a?(String) && offer_plateau(before) # reactions wait for the choice
+      open_reactions!
+      result
+    end
   end
+
+  # Popup gestures on the player's own meeple (remove it, or pick it up to move).
+  def remove_meeple(coordinate) = action { @game.turn_phase.remove_meeple(coordinate, self) }
+  def select_meeple(coordinate) = action { @game.turn_phase.select_meeple(coordinate, self) }
 
   # --- Plateaus decree -------------------------------------------------------
   # Any build (a settlement, warrior, ship or wagon placed, nothing moved or removed) next to empty
@@ -939,6 +945,23 @@ class TurnEngine
   end
 
   private
+
+  # The frame of every board gesture: the undo snapshot, the board loaded, one object per player,
+  # and then either everything saved in one transaction, or, if the gesture was refused (a String
+  # result), nothing at all.
+  def action
+    result = nil
+    ActiveRecord::Base.transaction(requires_new: true) do
+      capture_undo_snapshot
+      @game.instantiate
+      @game.link_current_player!
+      result = yield
+      raise ActiveRecord::Rollback if result.is_a?(String)
+      @game.game_players.each { |gp| gp.save! if gp.changed? }
+      @game.save!
+    end
+    result.is_a?(String) ? result : true
+  end
 
   # Snapshot of pre-action game state, attached to the deliberate Move an action
   # records so undo can restore it (ADR-0002). Captured at the start of each
