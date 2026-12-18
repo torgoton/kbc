@@ -208,7 +208,7 @@ class GameScenario
 
   # Select an on-board wagon/ship before moving it step by step.
   def select_meeple(at:)
-    perform { |engine| engine.game.turn_phase.select_meeple(Coordinate.new(*at), engine) }
+    perform { |engine| engine.select_meeple(Coordinate.new(*at)) }
   end
 
   # One step of a stepped wagon/ship move (or the initial placement).
@@ -298,7 +298,7 @@ class GameScenario
   # Remove a warrior/wagon/ship meeple the current player owns (e.g. via
   # BarracksTile). Counterpart to move_meeple_step's placement path.
   def remove_meeple(at:)
-    perform { |engine| engine.game.turn_phase.remove_meeple(Coordinate.new(*at), engine) }
+    perform { |engine| engine.remove_meeple(Coordinate.new(*at)) }
   end
 
   # Remove an opponent's settlement (e.g. via Nomad::SwordTile's targeted

@@ -263,9 +263,7 @@ class TurnPhase::MandatoryBuildPhase < TurnPhase
   # which card can legally build on the clicked cell (buildable_cells_for).
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     return "No settlements left" unless game.can_build_mandatory?(game_player)
     chosen_terrain_before = chosen_terrain
@@ -306,8 +304,6 @@ class TurnPhase::MandatoryBuildPhase < TurnPhase
     builds = game.turn_phase.builds || []
     # Swamp (2 settlements) cannot score Families, even with a Temple piece making a 3rd build.
     engine.check_families_goal(game_player) if builds.size >= 3 && game.turn_phase.chosen_terrain != "B"
-    game_player.save
-    game.save
   end
 
   def with_outpost_active
@@ -359,9 +355,7 @@ end
 module TurnPhase::TileBuildOrchestration
   def build_tile(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     return "No settlements left" unless game_player.settlements_remaining?
     tile_klass = tile_klass_name
@@ -391,8 +385,6 @@ module TurnPhase::TileBuildOrchestration
       game_player.mark_tile_used!(tile_klass)
       engine.reset_to_mandatory
     end
-    game_player.save
-    game.save
   end
 end
 
@@ -523,9 +515,7 @@ class TurnPhase::TileBuildPhase < TurnPhase
   # new phase (current_phase) — its increment_walls_placed keeps the lock.
   def place_wall_step(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
 
     tile_obj = Tiles::Location::QuarryTile.new(0)
@@ -565,8 +555,6 @@ class TurnPhase::TileBuildPhase < TurnPhase
       game.turn_phase = current_phase.increment_walls_placed
     end
 
-    game_player.save
-    game.save
   end
 
   # Destinations on the tile's terrain: a fixed-terrain tile (Farm/Oasis/...)
@@ -688,7 +676,6 @@ module TurnPhase::SettlementMoveOrchestration
     )
     phase_result = transition(TurnPhase::Events::SourceSelected.new(coordinate_key: key), nil)
     game.turn_phase = phase_result.next_phase
-    game.save
   end
 
   private
@@ -750,9 +737,7 @@ class TurnPhase::SettlementMovePhase < TurnPhase
   # terrain; from/transition come from self (pre-lock, so the source survives).
   def move_to(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     from_coord = Coordinate.from_key(from)
     tile_klass = tile_klass_name
     tile_obj = tile
@@ -782,8 +767,6 @@ class TurnPhase::SettlementMovePhase < TurnPhase
     game.turn_phase = phase_result.next_phase
     game.current_player.mark_tile_used!(tile_klass)
     engine.after_piece_moved(game.current_player, row, col)
-    game.current_player.save
-    game.save
   end
 
   def transition(event, facts)
@@ -850,9 +833,7 @@ class TurnPhase::ResettlementPhase < TurnPhase
   # the tile validates the single-step destination against the remaining budget.
   def move_to(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     from_coord = Coordinate.from_key(from)
     tile_klass = tile_klass_name
     tile_obj = tile
@@ -890,8 +871,6 @@ class TurnPhase::ResettlementPhase < TurnPhase
       )
       game.turn_phase = phase_result.next_phase
     end
-    game.current_player.save
-    game.save
   end
 
   def budget
@@ -949,9 +928,7 @@ end
 module TurnPhase::MeepleOrchestration
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     tile_klass = tile_klass_name
     tile = game_player.find_unused_tile(tile_klass)
@@ -987,17 +964,13 @@ module TurnPhase::MeepleOrchestration
       game_player.mark_tile_used!(tile_klass)
       engine.reset_to_mandatory
     end
-    game_player.save
-    game.save
   end
 
   # Remove the player's own placed meeple (warrior/ship/wagon), returning it to
   # supply.
   def remove_meeple(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     tile_klass = tile_klass_name
     tile = game_player.find_unused_tile(tile_klass)
@@ -1018,8 +991,6 @@ module TurnPhase::MeepleOrchestration
 
     game_player.mark_tile_used!(tile_klass)
     engine.reset_to_mandatory
-    game_player.save
-    game.save
   end
 
   # Select the player's own ship/wagon as the source of a move (a warrior has
@@ -1027,9 +998,7 @@ module TurnPhase::MeepleOrchestration
   # MeepleActionPhase).
   def select_meeple(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     tile_klass = tile_klass_name
     tile = game_player.find_unused_tile(tile_klass)
@@ -1065,7 +1034,6 @@ module TurnPhase::MeepleOrchestration
       nil
     )
     game.turn_phase = phase_result.next_phase
-    game.save
   end
 
   private
@@ -1323,12 +1291,10 @@ class TurnPhase::TargetedRemovalPhase < TurnPhase
 
   # Remove a targeted settlement (State pattern: this phase owns the action's
   # orchestration; the engine supplies the shared primitives it calls —
-  # capture_undo_snapshot / legal_targets / record_move / apply_tile_forfeit).
+  # legal_targets / record_move / apply_tile_forfeit).
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
 
     return "Not a valid target" unless engine.legal_targets.include?([ row, col ])
@@ -1362,9 +1328,6 @@ class TurnPhase::TargetedRemovalPhase < TurnPhase
       game.turn_phase = phase_result.next_phase
     end
 
-    owner.save
-    game_player.save
-    game.save
   end
 
   def serialize
@@ -1447,12 +1410,10 @@ class TurnPhase::CityHallPhase < TurnPhase
 
   # Place the City Hall's 7-hex cluster (State pattern: this phase owns the
   # action's orchestration; the engine supplies the shared primitives it calls
-  # — capture_undo_snapshot / legal_targets / record_move / reset_to_mandatory).
+  # — legal_targets / record_move / reset_to_mandatory).
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     return "No City Hall tile" unless game_player.find_unused_tile("CityHallTile")
     return "Not available" unless engine.legal_targets.include?([ row, col ])
@@ -1481,8 +1442,6 @@ class TurnPhase::CityHallPhase < TurnPhase
     end
     cluster.map(&:first).uniq.each { |r| engine.check_mayors_goal(game_player, r) }
     engine.reset_to_mandatory
-    game_player.save
-    game.save
   end
 
   def serialize
@@ -1521,9 +1480,7 @@ class TurnPhase::SetAsidePhase < TurnPhase
 
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     return "No Temple tile" unless game_player.find_unused_tile(tile_klass_name)
     return "Not available" unless engine.legal_targets.include?([ row, col ])
@@ -1549,8 +1506,6 @@ class TurnPhase::SetAsidePhase < TurnPhase
     engine.apply_tile_forfeit(game_player)
     game_player.mark_tile_used!(tile_klass_name)
     engine.reset_to_mandatory
-    game_player.save
-    game.save
   end
 
   def serialize
@@ -1582,9 +1537,7 @@ class TurnPhase::ScoutPhase < TurnPhase
 
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     return "Not available" unless game_player.find_unused_tile(klass_name)
     return "Not available" unless engine.legal_targets.include?([ row, col ])
@@ -1605,8 +1558,6 @@ class TurnPhase::ScoutPhase < TurnPhase
       game_player.mark_tile_used!(klass_name)
       engine.reset_to_mandatory
     end
-    game_player.save
-    game.save
   end
 
   def serialize
@@ -1639,16 +1590,12 @@ class TurnPhase::CanoePhase < TurnPhase
 
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     return "Not available" unless engine.legal_targets.include?([ row, col ])
 
     engine.build_on_terrain(game.board_contents.terrain_at(row, col), row, col, game_player, tile_klass: "CanoeTile")
     engine.finish_reaction!
-    game_player.save
-    game.save
   end
 
   def serialize
@@ -1727,9 +1674,7 @@ class TurnPhase::SiloPhase < TurnPhase
 
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     return "Not available" unless engine.legal_targets.include?([ row, col ])
     game_player = game.current_player
 
@@ -1745,10 +1690,9 @@ class TurnPhase::SiloPhase < TurnPhase
       )
     end
     game.turn_phase = with_remaining(remaining - 1)
-    game_player.save
+    game_player.save # advance_silo may finish the game, whose broadcast reloads players
     # After the 3rd piece the next Silo starts; after the last Silo's, the player ends the turn (or undoes).
     engine.advance_silo if remaining == 1 && silo < of
-    game.save
   end
 
   def with_remaining(count)
@@ -1770,7 +1714,6 @@ class TurnPhase::SiloPhase < TurnPhase
     engine.record_move(action: "select_settlement", deliberate: true, reversible: true, from: key,
                        message: "#{engine.game.current_player.player.handle} selected a settlement at #{key}")
     engine.game.turn_phase = self.class.new(silo: silo, of: of, mode: mode, remaining: remaining, from: key)
-    engine.game.save
   end
 
   # Where a piece may go: empty hexes of suitable terrain next to any of your pieces.
@@ -1821,9 +1764,7 @@ class TurnPhase::VolcanoPhase < TurnPhase
 
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     return "Not available" unless engine.legal_targets.include?([ row, col ])
     game_player = game.current_player
     meeple = game.board_contents.meeple_at(row, col)
@@ -1839,8 +1780,6 @@ class TurnPhase::VolcanoPhase < TurnPhase
     game.board_contents_will_change!
     game.board_contents.remove(row, col)
     engine.apply_tile_forfeit(game_player)
-    game_player.save
     game.turn_phase = self.class.new(remaining: remaining - 1)
-    game.save
   end
 end

@@ -565,11 +565,17 @@ class Game < ApplicationRecord
     end
   end
 
+  # Makes current_player the same object as its entry in game_players, so a change made through
+  # one is seen (and saved) through the other.
+  def link_current_player!
+    association(:current_player).target = game_players.find { |gp| gp.id == current_player_id }
+  end
+
   def broadcast_game_update
     @board = nil # reset the board so we can re-construct it from the game state
     game_players.reload
     ActiveRecord::Associations::Preloader.new(records: game_players.to_a, associations: :player).call
-    association(:current_player).target = game_players.find { |gp| gp.id == current_player_id }
+    link_current_player!
     instantiate
     engine = TurnEngine.for_display(self)
     scores = live_scores
