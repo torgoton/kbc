@@ -62,14 +62,15 @@ class TurnEngine
     after_piece_placed(by, hexes) unless kind.in?(%i[wall scout])
   end
 
-  REMOVED = { "warrior" => "a warrior", "ship" => "their ship", "wagon" => "their wagon" }.freeze
+  REMOVED = { "settlement" => "a settlement", "warrior" => "a warrior", "ship" => "their ship", "wagon" => "their wagon" }.freeze
 
   # Takes the piece at +at+ off the board, acting as +by+ (who may not be its owner). The piece
   # goes back to its owner's supply, is set aside for Temple (which holds the ending off), or is
   # discarded (Volcano). The owner may lose tiles the piece was next to.
   def remove_piece(at, by:, to: :supply, action: nil, message: nil, payload: nil)
     row, col = at
-    piece = @game.board_contents.meeple_at(row, col) # nil: a settlement
+    meeple = @game.board_contents.meeple_at(row, col)
+    piece = meeple || "settlement"
     owner = @game.game_players.find { |gp| gp.order == @game.board_contents.player_at(row, col) }
     record_move(action: action || "remove_#{piece}", deliberate: true, reversible: true, game_player: by,
                 from: "[#{row}, #{col}]", payload: payload,
@@ -78,8 +79,8 @@ class TurnEngine
     @game.board_contents_will_change!
     @game.board_contents.remove(row, col)
     case to
-    when :supply then owner.return_piece_to_supply!(piece)
-    when :set_aside then set_aside(owner, piece || "settlement")
+    when :supply then owner.return_piece_to_supply!(meeple)
+    when :set_aside then set_aside(owner, piece)
     end
     apply_tile_forfeit(owner)
   end
@@ -1595,13 +1596,9 @@ class TurnEngine
     check_mayors_goal(game_player, row)
   end
 
-  # The shared mutation primitives a Sub-phase's #click calls to carry out its
-  # action (State pattern: the phase orchestrates, the engine owns these shared
-  # steps). Defined among the privates above; re-exposed here as the phase-
-  # facing interface. Also called by the engine's own turn-level gestures
-  # (select_action, end_turn, activate_fort_tile, ...) that no single phase owns.
-  public :capture_undo_snapshot, :record_move, :advance_silo, :reset_to_mandatory, :apply_tile_forfeit,
-         :lock_terrain!, :apply_tile_pickup,
-         :check_families_goal, :check_ambassadors_goal, :check_shepherds_goal, :check_rovers_goal,
-         :check_mayors_goal, :after_piece_placed, :after_piece_moved
+  # The turn steps a Sub-phase's #click calls besides place_piece / remove_piece / move_piece:
+  # logging a step that changes no piece, and moving the turn on. Defined among the privates above.
+  # The Aftermath (goals, tile pickup and forfeit) stays private: only the board mutation methods
+  # run it. Families is the exception: it is decided by the mandatory builds as a whole.
+  public :record_move, :advance_silo, :reset_to_mandatory, :lock_terrain!, :check_families_goal
 end
