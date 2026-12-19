@@ -1417,6 +1417,83 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to dashboard_path
     assert_equal "That table is no longer available", flash[:alert]
   end
+
+  # --- Plain-HTML responses and guard paths ---
+
+  test "undo_move and undo_max_moves undo the current player's reversible move" do
+    game = games(:game2player)
+    add_undoable_move = lambda do
+      game.moves.create!(
+        order: (game.moves.maximum(:order) || 0) + 1,
+        game_player: game_players(:chris), action: "build_settlement",
+        deliberate: true, reversible: true, snapshot_before: game.capture_snapshot
+      )
+    end
+
+    add_undoable_move.call
+    assert_difference -> { game.reload.moves.count }, -1 do
+      post undo_move_game_url(game)
+    end
+
+    add_undoable_move.call
+    assert_difference -> { game.reload.moves.count }, -1 do
+      post undo_max_moves_game_url(game)
+    end
+  end
+
+  test "undo actions with nothing to undo still redirect for html" do
+    game = games(:game2player)
+
+    post undo_move_game_url(game)
+    assert_redirected_to game_url(game)
+    post undo_max_moves_game_url(game)
+    assert_redirected_to game_url(game)
+  end
+
+  test "end_tile_action and activate_outpost redirect for html" do
+    game = games(:game2player)
+
+    post end_tile_action_game_url(game)
+    assert_redirected_to game_url(game)
+    post activate_outpost_game_url(game)
+    assert_redirected_to game_url(game)
+  end
+
+  test "tile activation endpoints answer html requests with no content" do
+    game = games(:game2player)
+
+    [
+      confirm_canoe_game_url(game),
+      skip_canoe_game_url(game),
+      activate_fort_game_url(game),
+      activate_cathedral_game_url(game, mode: "build"),
+      activate_bazaar_game_url(game, klass: "FarmTile"),
+      activate_spy_game_url(game, klass: "FarmTile")
+    ].each do |url|
+      post url
+      assert_response :no_content, url
+    end
+  end
+
+  test "a table reserved for someone else is gone for everyone else" do
+    game = games(:chris_waiting_game)
+    game.update!(invited_user: users(:jules))
+    delete session_url
+    post session_url, params: { email_address: users(:paula).email_address, password: "password" }
+
+    get game_url(game)
+
+    assert_redirected_to dashboard_path
+  end
+
+  test "rematch of a realtime game pre-fills the realtime speed" do
+    game = games(:game2player)
+    game.update!(realtime: true)
+
+    get new_game_url(rematch: game.id)
+
+    assert_select "select#game_speed option[selected][value=realtime]"
+  end
 end
 
 class GamesControllerUnauthenticatedTest < ActionDispatch::IntegrationTest
@@ -1430,3 +1507,4 @@ class GamesControllerUnauthenticatedTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_path
   end
 end
+

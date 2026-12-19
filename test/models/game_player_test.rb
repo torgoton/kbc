@@ -329,4 +329,44 @@ class GamePlayerTest < ActiveSupport::TestCase
     gp.hand = [ "C", "DB", "C" ]
     assert_equal "#{handle} reveals Canyon, Desert / Swamp, and Canyon cards", gp.reveal_message
   end
+
+  # --- Coverage gaps: no-match tile updates, wagon supply, piece dispatch ---
+
+  test "hand_terrains works for a player not attached to a game" do
+    assert_equal %w[G B], GamePlayer.new(hand: [ "GB" ]).hand_terrains
+  end
+
+  test "tile marking methods do nothing when no tile matches" do
+    tiles = [ { "klass" => "FarmTile", "from" => "[1, 1]", "used" => true } ]
+    @gp.tiles = tiles.map(&:dup)
+
+    @gp.mark_tile_permanently_used!("CityHallTile")
+    @gp.mark_tile_unpermanent!("FarmTile")
+    @gp.mark_tile_unused!("CityHallTile")
+
+    assert_equal tiles, @gp.tiles
+  end
+
+  test "wagon supply counts, adds, spends and returns wagons" do
+    assert_equal 0, @gp.wagons_remaining
+    assert_not @gp.wagons_remaining?
+
+    @gp.add_wagons!(2)
+    assert @gp.wagons_remaining?
+    @gp.decrement_wagon_supply!
+    assert_equal 1, @gp.wagons_remaining
+    @gp.increment_wagon_supply!
+    assert_equal 2, @gp.wagons_remaining
+  end
+
+  test "pieces are returned to and removed from the matching supply" do
+    @gp.supply = { "settlements" => 5, "warriors" => 5, "ships" => 5, "wagons" => 5 }
+
+    { "warrior" => "warriors", "ship" => "ships", "wagon" => "wagons", "settlement" => "settlements" }.each do |piece, key|
+      @gp.remove_piece_from_supply!(piece)
+      assert_equal 4, @gp.supply[key], "removing #{piece}"
+      @gp.return_piece_to_supply!(piece)
+      assert_equal 5, @gp.supply[key], "returning #{piece}"
+    end
+  end
 end

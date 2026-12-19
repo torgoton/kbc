@@ -230,6 +230,7 @@ class SiloScenarioTest < ActiveSupport::TestCase
 
   test "a Silo move can pick any settlement that has somewhere to go" do
     s = silo_move_scenario
+    assert_match(/may move a piece \(3 left\)/, s.turn_state)
 
     assert_equal [ SILO_NEIGHBOURS[0], FAR_SETTLEMENT ].sort, s.buildable_cells.sort
   end

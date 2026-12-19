@@ -231,4 +231,30 @@ class TurnPhaseTest < ActiveSupport::TestCase
     assert_equal [], phase.pending_orders
     assert_equal false, phase.outpost_active?
   end
+
+  test "deserialize rejects an unknown phase type" do
+    assert_raises(ArgumentError) { TurnPhase.deserialize({ "type" => "nonsense" }) }
+  end
+
+  test "every phase rejects an event it does not handle" do
+    phases = [
+      TurnPhase::MandatoryBuildPhase.new,
+      TurnPhase::TileBuildPhase.new(action_type: "oasis", klass_name: "OasisTile"),
+      TurnPhase::SettlementMovePhase.new(action_type: "paddock", klass_name: "PaddockTile"),
+      TurnPhase::ResettlementPhase.new(budget: 4, moves: 0),
+      TurnPhase::MeepleMovementPhase.new(action_type: "wagon", klass_name: "WagonTile"),
+      TurnPhase::CanoeConfirmPhase.new(resume: {}, holders: [], reacting: 0)
+    ]
+
+    phases.each do |phase|
+      assert_raises(TurnPhase::InvalidTransition, phase.class.name) { phase.transition(Object.new, nil) }
+    end
+  end
+
+  test "the Canoe confirmation phase is the Canoe tile and refuses board clicks" do
+    phase = TurnPhase::CanoeConfirmPhase.new(resume: {}, holders: [], reacting: 0)
+
+    assert_equal "CanoeTile", phase.klass_name
+    assert_equal "Confirm or undo first", phase.click(nil, nil)
+  end
 end

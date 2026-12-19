@@ -39,6 +39,7 @@ class CanoeTest < ActiveSupport::TestCase
     assert_equal "canoe_confirm", @game.turn_phase.type
     assert_equal @chris, @game.current_player
     assert_equal [ @paula.order ], @game.turn_phase.holders
+    assert_match(/Canoe Reaction.*confirm or undo/, engine.turn_state)
   end
 
   test "the mover can undo before confirming" do
@@ -65,6 +66,7 @@ class CanoeTest < ActiveSupport::TestCase
     empty_the_location
     engine.confirm_canoe
     reload
+    assert_match(/may build on Water or Swamp \(Canoe\), or skip/, engine.turn_state)
     targets = engine.legal_targets
     assert targets.all? { |r, c| %w[W B].include?(@game.board_contents.terrain_at(r, c)) }
     assert_equal @game.board_contents.available_cells_of(%w[W B]).to_set, targets.to_set, "all Water and Swamp hexes are offered"

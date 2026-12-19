@@ -27,9 +27,13 @@ class VolcanoScenarioTest < ActiveSupport::TestCase
     assert_equal({ "type" => "volcano", "remaining" => 2 }, s.phase)
     assert_equal 0, s.current_order
     assert_not s.turn_endable?
+    handle = "scenario-#{s.game.id}-p0"
+    assert_equal "Volcano: #{handle} must remove 2 more pieces", s.turn_state
 
     s.build_settlement(at: [ 1, 1 ])
+    assert_equal "Volcano: #{handle} must remove 1 more piece", s.turn_state
     s.build_settlement(at: [ 1, 2 ])
+    assert_equal "Volcano: #{handle} must end the turn", s.turn_state
     assert_nil s.owner_at([ 1, 1 ])
     assert_equal 0, s.owner_at([ 1, 3 ])
     assert s.turn_endable?
@@ -42,6 +46,25 @@ class VolcanoScenarioTest < ActiveSupport::TestCase
 
     assert_equal "completed", s.state
     assert_equal 0, s.owner_at([ 15, 15 ])
+  end
+
+  test "in a timed game the Volcano hand-over charges the player's clock without an increment" do
+    t0 = Time.zone.local(2026, 10, 10, 12, 0, 0)
+    s = scenario
+    place(s, 0, [ 1, 1 ])
+    place(s, 1, [ 2, 1 ])
+    s.game.update!(speed: "normal", turn_started_at: t0)
+    s.game.game_players.each { |gp| gp.update!(time_remaining_ms: 100_000, clock_started_at: t0 - 60) }
+
+    travel_to(t0 + 10) { s.finish_final_round }
+
+    travel_to(t0 + 25) do
+      s.build_settlement(at: [ 1, 1 ])
+      s.end_turn
+    end
+
+    assert_equal 1, s.current_order
+    assert_equal 85_000, s.game.game_players.find_by(order: 0).time_remaining_ms, "no increment is credited"
   end
 
   test "only the player's own pieces in the section can be removed, and only while some are due" do

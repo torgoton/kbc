@@ -37,6 +37,26 @@ class FortTileTest < ActiveSupport::TestCase
     assert_equal Game::SETTLEMENTS_PER_PLAYER - 1, scenario.settlements_remaining(0)
   end
 
+  test "drawing the last deck card reshuffles the discard pile into the deck" do
+    scenario = GameScenario.new
+    scenario.game.update!(deck: [ DRAWN_TERRAIN ], discard: %w[G C])
+    scenario.give_tile(0, "FortTile", from: [ 0, 0 ])
+
+    scenario.activate_fort_tile
+
+    assert_equal %w[C G], scenario.game.deck.sort
+    assert_equal [ DRAWN_TERRAIN ], scenario.game.discard
+  end
+
+  test "the turn-state line names the drawn terrain" do
+    scenario = GameScenario.new
+    scenario.give_tile(0, "FortTile", from: [ 0, 0 ])
+
+    scenario.activate_fort_tile
+
+    assert_match(/Timber/, scenario.turn_state)
+  end
+
   test "rejects a build on a different terrain than the drawn card" do
     scenario = GameScenario.new
     scenario.give_tile(0, "FortTile", from: [ 0, 0 ])

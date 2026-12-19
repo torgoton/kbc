@@ -28,6 +28,19 @@ class SwordTileTest < ActiveSupport::TestCase
     assert_not_includes scenario.usable_tiles(0), "SwordTile"
   end
 
+  test "picking up the tile holds it with an expiry one full round later" do
+    scenario = GameScenario.new(hands: { 0 => "G", 1 => "D" })
+    spot = scenario.empty_hexes("G", 1).first
+    tile_spot = scenario.neighbors(spot).first
+    scenario.place_tile("SwordTile", at: tile_spot, qty: 1)
+
+    scenario.build_settlement(at: spot)
+
+    held = scenario.held_tiles(0, klass: "SwordTile")
+    assert_equal 1, held.size
+    assert_equal scenario.game.turn_number + scenario.game.game_players.count, held.first["expires_on_turn"]
+  end
+
   test "cannot be activated when no opponent has a settlement on the board" do
     scenario = GameScenario.new
     scenario.give_tile(0, "SwordTile", from: [ 0, 0 ])

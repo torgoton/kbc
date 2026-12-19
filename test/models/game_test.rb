@@ -324,6 +324,29 @@ class GameTest < ActiveSupport::TestCase
     assert_equal 0, game.moves.count
   end
 
+  test "restart force-starts a game that is already underway" do
+    game = Game.create!(state: "waiting", options: {})
+    game.add_player(users(:chris))
+    game.add_player(users(:paula))
+    game.start
+    game.restart
+
+    assert game.playing?
+    assert_equal Game::MANDATORY_COUNT, game.mandatory_count
+    assert_equal 1, game.moves.where(action: "start_game").count
+  end
+
+  test "restart refuses when fewer than two users exist" do
+    game = Game.new(state: "playing")
+    original = User.method(:count)
+    User.define_singleton_method(:count) { |*| 1 }
+    begin
+      assert_equal false, game.restart
+    ensure
+      User.define_singleton_method(:count, original)
+    end
+  end
+
   test "end_turn resets current_action to mandatory" do
     game = games(:game2player)
     game.current_action = { "type" => "paddock", "from" => "[5, 5]" }

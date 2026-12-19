@@ -711,4 +711,10 @@ class TurnEngineCompletedGameTest < ActiveSupport::TestCase
 
     assert_equal [], engine.buildable_cells
   end
+
+  test "build_selected_phase refuses an action type no phase handles" do
+    engine = TurnEngine.new(games(:game2player))
+
+    assert_raises(ArgumentError) { engine.send(:build_selected_phase, "bogus", "NoSuchTile", nil, {}) }
+  end
 end
