@@ -15,10 +15,6 @@ class Tiles::LighthouseTileTest < ActiveSupport::TestCase
 
   # --- placement ---
 
-  test "places_meeple? is true" do
-    assert tile.places_meeple?
-  end
-
   test "on_pickup adds 1 ship to game_player supply" do
     gp = game_players(:chris)
     tile.on_pickup(game_player: gp)

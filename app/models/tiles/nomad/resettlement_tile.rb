@@ -8,7 +8,6 @@ module Tiles
       def phase_args(game:, type:) = { budget: 4, moves: 0 }
 
       def moves_settlement? = true
-      def resettles? = true
 
       # The single move step from (from_row, from_col): adjacent empty buildable
       # hexes. `budget` gates whether any step remains this turn.

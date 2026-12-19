@@ -9,7 +9,6 @@ module Tiles
       TERRAINS = %w[W B].freeze
 
       def builds_settlement? = true
-      def canoe_tile? = true
       def phase_class = TurnPhase::CanoePhase
       def activation = :special
       def bazaar_copyable? = false

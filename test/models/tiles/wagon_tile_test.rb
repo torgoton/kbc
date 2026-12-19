@@ -23,10 +23,6 @@ class Tiles::WagonTileTest < ActiveSupport::TestCase
 
   # --- basics ---
 
-  test "places_meeple? is true" do
-    assert tile.places_meeple?
-  end
-
   test "meeple_kind is wagon" do
     assert_equal "wagon", tile.meeple_kind
   end

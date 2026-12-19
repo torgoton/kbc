@@ -17,10 +17,6 @@ class Tiles::BarracksTileTest < ActiveSupport::TestCase
     BoardStub.new(terrain)
   end
 
-  test "places_meeple? is true" do
-    assert tile.places_meeple?
-  end
-
   test "on_pickup adds 2 warriors to game_player supply" do
     gp = game_players(:chris)
     tile.on_pickup(game_player: gp)

@@ -12,8 +12,7 @@ class SwordTileTest < ActiveSupport::TestCase
 
     scenario.activate_tile(:sword)
 
-    # The opponent's settlement is highlighted as a removal target (dispatched
-    # polymorphically via sword_tile?).
+    # The opponent's settlement is highlighted as a removal target.
     assert_includes scenario.buildable_cells, OPPONENT_SETTLEMENT
 
     before_supply = scenario.settlements_remaining(1)

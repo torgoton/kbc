@@ -5,7 +5,6 @@ module Tiles
       ACTION_MESSAGE = "%{player} must place or remove a warrior".freeze
       DESCRIPTION = "Place adjacent to one of your settlements, or remove a warrior, which stops anything from being placed adjacent to it.".freeze
 
-      def places_meeple? = true
       def meeple_kind    = "warrior"
       def phase_class = TurnPhase::MeepleActionPhase
       def phase_args(game:, type:) = { action_type: type, klass_name: }

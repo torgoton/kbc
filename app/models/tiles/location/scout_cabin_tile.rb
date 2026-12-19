@@ -8,7 +8,6 @@ module Tiles
       DESCRIPTION = "Place up to 2 Scouts on empty hexes next to your settlements or each other. " \
                     "Scouts count as your settlements for adjacency only, and are removed at the end of your turn.".freeze
 
-      def places_scouts? = true
       def phase_class = TurnPhase::ScoutPhase
 
       def phase_args(game:, type:)

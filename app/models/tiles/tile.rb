@@ -121,24 +121,6 @@ module Tiles
       args.merge(remaining: (build_quota if repeats_build?), walls_placed: (0 if places_wall?))
     end
 
-    # Temple: take one of your settlements off the board to build next turn.
-    # Canoe: a reaction to a location being emptied.
-    def canoe_tile?
-      false
-    end
-
-    def sets_aside_settlement?
-      false
-    end
-
-    def places_meeple?
-      false
-    end
-
-    def places_city_hall?
-      false
-    end
-
     def meeple_kind = nil
 
     def on_pickup(game_player:)
@@ -146,10 +128,6 @@ module Tiles
     end
 
     def outpost_tile?
-      false
-    end
-
-    def sword_tile?
       false
     end
 
@@ -176,11 +154,6 @@ module Tiles
       false
     end
 
-    # Scout Cabin: places Scout tokens instead of settlements.
-    def places_scouts?
-      false
-    end
-
     # A tile whose action can be canceled before it does anything, and once begun is ended
     # with End action as a move of its own (Cathedral, Scout Cabin).
     def cancellable_action?
@@ -189,12 +162,6 @@ module Tiles
 
     # Cathedral: spends the holder's Cathedral count, one per settlement built.
     def cathedral_tile?
-      false
-    end
-
-    # Settlement movement with a per-turn budget (ResettlementTile), as opposed
-    # to the single-step movers handled by SettlementMovePhase.
-    def resettles?
       false
     end
 

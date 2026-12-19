@@ -17,7 +17,6 @@ module Tiles
         { action_type: type, klass_name:, pending_orders: opponents }
       end
 
-      def sword_tile? = true
 
       def action_message(player_handle:, terrain_names:, hand: nil)
         "#{player_handle} must select a settlement to remove"
