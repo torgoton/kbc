@@ -261,12 +261,17 @@ function initBoardZoom() {
   new ResizeObserver(fitBoard).observe(viewport);
 }
 
-// Re-mark selectable hexes after Turbo Stream updates.
-// The 50ms debounce ensures prepForMove runs once after all streams have settled.
+// Re-mark selectable hexes after Turbo Stream updates. Turbo renders a stream only after the next
+// frame, which a busy browser may delay past any fixed timer, so start the timer once the stream
+// has rendered. The 50ms debounce ensures prepForMove runs once after all streams have settled.
 var prepDebounceTimer = null;
-document.addEventListener("turbo:before-stream-render", () => {
-  clearTimeout(prepDebounceTimer);
-  prepDebounceTimer = setTimeout(prepForMove, 50);
+document.addEventListener("turbo:before-stream-render", (e) => {
+  const render = e.detail.render;
+  e.detail.render = async (stream) => {
+    await render(stream);
+    clearTimeout(prepDebounceTimer);
+    prepDebounceTimer = setTimeout(prepForMove, 50);
+  };
 });
 
 function initSoundTriggers() {

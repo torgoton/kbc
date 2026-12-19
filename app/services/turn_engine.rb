@@ -15,12 +15,85 @@ class TurnEngine
   end
 
   def click(coordinate)
-    return resolve_plateau(coordinate) if plateau_pending?
-    before = @game.board_contents.settlements_for(@game.current_player.order)
-    result = @game.turn_phase.click(coordinate, self)
-    return result if !result.is_a?(String) && offer_plateau(before) # reactions wait for the choice
-    open_reactions!
-    result
+    action do
+      next resolve_plateau(coordinate) if plateau_pending?
+      before = @game.board_contents.settlements_for(@game.current_player.order)
+      result = @game.turn_phase.click(coordinate, self)
+      next result if !result.is_a?(String) && offer_plateau(before) # reactions wait for the choice
+      open_reactions!
+      result
+    end
+  end
+
+  # Popup gestures on the player's own meeple (remove it, or pick it up to move).
+  def remove_meeple(coordinate) = action { @game.turn_phase.remove_meeple(coordinate, self) }
+  def select_meeple(coordinate) = action { @game.turn_phase.select_meeple(coordinate, self) }
+
+  # --- Board mutation ----------------------------------------------------------
+  # How a Sub-phase changes the board. Each method logs the move, marks the board changed,
+  # updates supply and runs the Aftermath; the Sub-phase only picks the hex and what comes next.
+
+  PLACED = { warrior: "a warrior", ship: "their ship", wagon: "their wagon", city_hall: "their City Hall",
+             wall: "a stone wall", scout: "a Scout" }.freeze
+
+  # Places a piece of +kind+ for +by+ on +hexes+ (one hex, or a City Hall's cluster, centre first).
+  # A settlement may be an owed Temple +piece+, which is not drawn from supply; +card+ is the terrain
+  # card it was built with. Walls and Scouts are not builds, so they have no Aftermath.
+  def place_piece(kind, hexes, by:, tile_klass: nil, piece: nil, card: nil)
+    row, col = hexes.first
+    return build_settlement(by, row, col, card || @game.board_contents.terrain_at(row, col), tile_klass:, piece:) if kind == :settlement
+    record_move(action: "place_#{kind}", deliberate: true, reversible: true, game_player: by, to: "[#{row}, #{col}]",
+                payload: (tile_klass && { "klass" => tile_klass }),
+                message: "#{by.player.handle} placed #{PLACED.fetch(kind)} at [#{row}, #{col}]")
+    @game.board_contents_will_change!
+    case kind
+    when :wall
+      @game.board_contents.place_wall(row, col)
+      @game.stone_walls -= 1
+    when :scout
+      @game.board_contents.place_scout(row, col, by.order)
+    when :city_hall
+      hexes.each { |r, c| @game.board_contents.place_city_hall_hex(r, c, by.order) }
+      by.decrement_city_hall_supply!
+    else
+      @game.board_contents.public_send("place_#{kind}", row, col, by.order)
+      by.public_send("decrement_#{kind}_supply!")
+    end
+    after_piece_placed(by, hexes) unless kind.in?(%i[wall scout])
+  end
+
+  REMOVED = { "settlement" => "a settlement", "warrior" => "a warrior", "ship" => "their ship", "wagon" => "their wagon" }.freeze
+
+  # Takes the piece at +at+ off the board, acting as +by+ (who may not be its owner). The piece
+  # goes back to its owner's supply, is set aside for Temple (which holds the ending off), or is
+  # discarded (Volcano). The owner may lose tiles the piece was next to.
+  def remove_piece(at, by:, to: :supply, action: nil, message: nil, payload: nil)
+    row, col = at
+    meeple = @game.board_contents.meeple_at(row, col)
+    piece = meeple || "settlement"
+    owner = @game.game_players.find { |gp| gp.order == @game.board_contents.player_at(row, col) }
+    record_move(action: action || "remove_#{piece}", deliberate: true, reversible: true, game_player: by,
+                from: "[#{row}, #{col}]", payload: payload,
+                to: (to == :set_aside ? "set_aside" : ("player_#{owner.order}_supply" if to == :supply && owner != by)),
+                message: message || "#{by.player.handle} removed #{REMOVED.fetch(piece)} from [#{row}, #{col}]")
+    @game.board_contents_will_change!
+    @game.board_contents.remove(row, col)
+    case to
+    when :supply then owner.return_piece_to_supply!(meeple)
+    when :set_aside then set_aside(owner, piece)
+    end
+    apply_tile_forfeit(owner)
+  end
+
+  # Moves the piece at +from+ one hex to +to+ for +by+. A move is not a build: its Aftermath is
+  # only the tile forfeit, tile pickup and Mayors.
+  def move_piece(from, to, by:, action: "move_settlement", piece_name: "settlement", deliberate: true, payload: nil, message: nil)
+    destination = Coordinate.new(*to).to_key
+    record_move(action:, deliberate:, reversible: true, game_player: by, from: Coordinate.new(*from).to_key, to: destination,
+                payload:, message: message || "#{by.player.handle} moved their #{piece_name} to #{destination}")
+    @game.board_contents_will_change!
+    @game.board_contents.move_settlement(*from, *to)
+    after_piece_moved(by, *to)
   end
 
   # --- Plateaus decree -------------------------------------------------------
@@ -63,18 +136,9 @@ class TurnEngine
     target = [ coordinate.row, coordinate.col ]
     unless target == from
       return "Not available" unless plateau_options(*from).include?(target)
-      @game.board_contents_will_change!
-      @game.board_contents.move_settlement(*from, *target)
-      record_move(
-        action: "plateau_move",
-        deliberate: false,
-        reversible: true,
-        game_player: player,
-        from: "[#{from[0]}, #{from[1]}]",
-        to: "[#{target[0]}, #{target[1]}]",
-        message: "#{player.player.handle} moved the settlement from [#{from[0]}, #{from[1]}] to the mountain at [#{target[0]}, #{target[1]}]"
-      )
-      after_piece_moved(player, *target) # Mayors is the only goal checked again: it counts the build and the move
+      # Mayors is the only goal checked again: it counts the build and the move.
+      move_piece(from, target, by: player, action: "plateau_move", deliberate: false,
+                 message: "#{player.player.handle} moved the settlement from [#{from[0]}, #{from[1]}] to the mountain at [#{target[0]}, #{target[1]}]")
     end
     pending = player.supply.delete("plateau")
     @reaction_done = pending["reaction_done"]
@@ -940,6 +1004,23 @@ class TurnEngine
 
   private
 
+  # The frame of every board gesture: the undo snapshot, the board loaded, one object per player,
+  # and then either everything saved in one transaction, or, if the gesture was refused (a String
+  # result), nothing at all.
+  def action
+    result = nil
+    ActiveRecord::Base.transaction(requires_new: true) do
+      capture_undo_snapshot
+      @game.instantiate
+      @game.link_current_player!
+      result = yield
+      raise ActiveRecord::Rollback if result.is_a?(String)
+      @game.game_players.each { |gp| gp.save! if gp.changed? }
+      @game.save!
+    end
+    result.is_a?(String) ? result : true
+  end
+
   # Snapshot of pre-action game state, attached to the deliberate Move an action
   # records so undo can restore it (ADR-0002). Captured at the start of each
   # public action, so it reflects the state immediately before the action even
@@ -1025,7 +1106,7 @@ class TurnEngine
     tile&.dig("klass") || "#{type.capitalize}Tile"
   end
 
-  def build_on_terrain(terrain, row, col, game_player, tile_klass: nil, piece: nil)
+  def build_settlement(game_player, row, col, terrain, tile_klass: nil, piece: nil)
     owed = piece.present? # a set-aside Temple piece is not drawn from the settlement supply
     payload = { "card" => terrain }
     payload["tile_klass"] = tile_klass if tile_klass
@@ -1047,16 +1128,28 @@ class TurnEngine
     )
     @game.board_contents_will_change!
     @game.board_contents.restore_piece(piece, row, col, game_player.order)
-    after_piece_placed(game_player, row, col, terrain)
+    after_piece_placed(game_player, [ [ row, col ] ], terrain)
   end
 
-  # Goal scoring and tile pickup shared by every piece placement (settlement, warrior, wagon, ship).
-  def after_piece_placed(game_player, row, col, terrain = @game.board_contents.terrain_at(row, col))
-    check_ambassadors_goal(game_player, row, col)
-    check_shepherds_goal(game_player, row, col, terrain)
-    check_rovers_goal(game_player, row, col)
-    check_mayors_goal(game_player, row)
-    apply_tile_pickup(game_player, row, col)
+  # The Aftermath of a build (settlement, warrior, wagon, ship, City Hall): goals decided at each
+  # hex, Mayors once per row, then tile pickup.
+  def after_piece_placed(game_player, hexes, terrain = nil)
+    hexes.each do |row, col|
+      check_ambassadors_goal(game_player, row, col)
+      check_shepherds_goal(game_player, row, col, terrain || @game.board_contents.terrain_at(row, col))
+      check_rovers_goal(game_player, row, col)
+    end
+    hexes.map(&:first).uniq.each { |row| check_mayors_goal(game_player, row) }
+    hexes.each { |row, col| apply_tile_pickup(game_player, row, col) }
+  end
+
+  # An empty supply with nothing set aside means this player triggered the ending; a set-aside
+  # settlement withdraws that trigger until it is built.
+  def set_aside(game_player, piece)
+    if piece == "settlement" && game_player.settlements_remaining.zero? && game_player.set_aside_settlements_count.zero? && @game.end_trigger_count.positive?
+      @game.end_trigger_count -= 1
+    end
+    game_player.set_aside_settlement!(piece)
   end
 
   # A settlement set aside by Temple holds the ending off until it is built.
@@ -1495,28 +1588,6 @@ class TurnEngine
     current_phase.chosen_terrain || (player.hand_terrains.size == 1 ? player.hand_terrains.first : nil)
   end
 
-  def log_piece_movement_steps(action:, game_player:, from_row:, from_col:, path:, payload:, message_piece:)
-    current = Coordinate.new(from_row, from_col)
-    path.each do |to_row, to_col|
-      destination = Coordinate.new(to_row, to_col)
-
-      record_move(
-        action: action,
-        deliberate: true,
-        reversible: true,
-        game_player: game_player,
-        from: current.to_key,
-        to: destination.to_key,
-        payload: payload,
-        message: "#{game_player.player.handle} moved their #{message_piece} to #{destination.to_key}"
-      )
-      @game.board_contents_will_change!
-      @game.board_contents.move_settlement(current.row, current.col, destination.row, destination.col)
-      current = destination
-      after_piece_moved(game_player, current.row, current.col)
-    end
-  end
-
   # What every move of a piece already on the board triggers, at every step of a multi-hex move
   # (a move is not a build: no build goals).
   def after_piece_moved(game_player, row, col)
@@ -1525,13 +1596,9 @@ class TurnEngine
     check_mayors_goal(game_player, row)
   end
 
-  # The shared mutation primitives a Sub-phase's #click calls to carry out its
-  # action (State pattern: the phase orchestrates, the engine owns these shared
-  # steps). Defined among the privates above; re-exposed here as the phase-
-  # facing interface. Also called by the engine's own turn-level gestures
-  # (select_action, end_turn, activate_fort_tile, ...) that no single phase owns.
-  public :capture_undo_snapshot, :record_move, :advance_silo, :reset_to_mandatory, :apply_tile_forfeit,
-         :lock_terrain!, :build_on_terrain, :apply_tile_pickup, :log_piece_movement_steps,
-         :check_families_goal, :check_ambassadors_goal, :check_shepherds_goal, :check_rovers_goal,
-         :check_mayors_goal, :after_piece_placed, :after_piece_moved
+  # The turn steps a Sub-phase's #click calls besides place_piece / remove_piece / move_piece:
+  # logging a step that changes no piece, and moving the turn on. Defined among the privates above.
+  # The Aftermath (goals, tile pickup and forfeit) stays private: only the board mutation methods
+  # run it. Families is the exception: it is decided by the mandatory builds as a whole.
+  public :record_move, :advance_silo, :reset_to_mandatory, :lock_terrain!, :check_families_goal
 end

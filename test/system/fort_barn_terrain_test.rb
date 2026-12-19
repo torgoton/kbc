@@ -35,7 +35,7 @@ class FortBarnTerrainSystemTest < ApplicationSystemTestCase
   end
 
   def submit(selector)
-    find(selector, visible: false)
+    assert_selector(selector, visible: false, minimum: 1)
     page.execute_script("document.querySelector(\"#{selector}\").requestSubmit()")
   end
 

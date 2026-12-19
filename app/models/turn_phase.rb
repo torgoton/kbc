@@ -263,9 +263,7 @@ class TurnPhase::MandatoryBuildPhase < TurnPhase
   # which card can legally build on the clicked cell (buildable_cells_for).
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     return "No settlements left" unless game.can_build_mandatory?(game_player)
     chosen_terrain_before = chosen_terrain
@@ -276,7 +274,7 @@ class TurnPhase::MandatoryBuildPhase < TurnPhase
       card_terrain ||= game_player.hand_terrains.find { |t| game.board_contents.terrain_at(row, col) == t }
       engine.lock_terrain!(card_terrain, chosen_terrain_before) unless chosen_terrain_before
       piece = game_player.next_temple_piece(game.mandatory_count)
-      engine.build_on_terrain(card_terrain, row, col, game_player, piece: piece)
+      engine.place_piece(:settlement, [ [ row, col ] ], by: game_player, card: card_terrain, piece: piece)
       game.mandatory_count -= 1
       phase_result = transition(
         TurnPhase::Events::BuildChosen.new(coordinate: [ row, col ]),
@@ -293,7 +291,7 @@ class TurnPhase::MandatoryBuildPhase < TurnPhase
         engine.lock_terrain!(card_terrain, chosen_terrain_before)
       end
       piece = game_player.next_temple_piece(game.mandatory_count)
-      engine.build_on_terrain(card_terrain, row, col, game_player, piece: piece)
+      engine.place_piece(:settlement, [ [ row, col ] ], by: game_player, card: card_terrain, piece: piece)
       game.mandatory_count -= 1
       phase_result = transition(
         TurnPhase::Events::BuildChosen.new(coordinate: [ row, col ]),
@@ -306,8 +304,6 @@ class TurnPhase::MandatoryBuildPhase < TurnPhase
     builds = game.turn_phase.builds || []
     # Swamp (2 settlements) cannot score Families, even with a Temple piece making a 3rd build.
     engine.check_families_goal(game_player) if builds.size >= 3 && game.turn_phase.chosen_terrain != "B"
-    game_player.save
-    game.save
   end
 
   def with_outpost_active
@@ -359,9 +355,7 @@ end
 module TurnPhase::TileBuildOrchestration
   def build_tile(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     return "No settlements left" unless game_player.settlements_remaining?
     tile_klass = tile_klass_name
@@ -372,7 +366,7 @@ module TurnPhase::TileBuildOrchestration
     if tile_obj.uses_played_terrain? && chosen_terrain.nil? && game_player.hand_terrains.size > 1
       engine.lock_terrain!(game.board_contents.terrain_at(row, col), chosen_terrain)
     end
-    engine.build_on_terrain(game.board_contents.terrain_at(row, col), row, col, game_player, tile_klass: tile_klass)
+    engine.place_piece(:settlement, [ [ row, col ] ], by: game_player, tile_klass: tile_klass)
     game_player.spend_cathedral! if tile_obj.cathedral_tile?
     if tile_obj.repeats_build?
       remaining_after = remaining.to_i - 1
@@ -391,8 +385,6 @@ module TurnPhase::TileBuildOrchestration
       game_player.mark_tile_used!(tile_klass)
       engine.reset_to_mandatory
     end
-    game_player.save
-    game.save
   end
 end
 
@@ -523,9 +515,7 @@ class TurnPhase::TileBuildPhase < TurnPhase
   # new phase (current_phase) — its increment_walls_placed keeps the lock.
   def place_wall_step(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
 
     tile_obj = Tiles::Location::QuarryTile.new(0)
@@ -541,18 +531,7 @@ class TurnPhase::TileBuildPhase < TurnPhase
 
     walls_placed_after = current_phase.walls_placed.to_i + 1
 
-    engine.record_move(
-      action: "place_wall",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      to: "[#{row}, #{col}]",
-      message: "#{game_player.player.handle} placed a stone wall at [#{row}, #{col}]"
-    )
-
-    game.board_contents_will_change!
-    game.board_contents.place_wall(row, col)
-    game.stone_walls -= 1
+    engine.place_piece(:wall, [ [ row, col ] ], by: game_player)
 
     remaining = tile_obj.valid_destinations(
       board_contents: game.board_contents,
@@ -564,9 +543,6 @@ class TurnPhase::TileBuildPhase < TurnPhase
     else
       game.turn_phase = current_phase.increment_walls_placed
     end
-
-    game_player.save
-    game.save
   end
 
   # Destinations on the tile's terrain: a fixed-terrain tile (Farm/Oasis/...)
@@ -674,10 +650,8 @@ module TurnPhase::SettlementMoveOrchestration
 
   def select_source(coordinate, engine)
     game = engine.game
-    game.instantiate
     return "Not available" unless legal_targets(board_contents: game.board_contents, player: game.current_player, game: game)
       .include?([ coordinate.row, coordinate.col ])
-    engine.capture_undo_snapshot
     key = "[#{coordinate.row}, #{coordinate.col}]"
     engine.record_move(
       action: "select_settlement",
@@ -688,7 +662,6 @@ module TurnPhase::SettlementMoveOrchestration
     )
     phase_result = transition(TurnPhase::Events::SourceSelected.new(coordinate_key: key), nil)
     game.turn_phase = phase_result.next_phase
-    game.save
   end
 
   private
@@ -750,9 +723,7 @@ class TurnPhase::SettlementMovePhase < TurnPhase
   # terrain; from/transition come from self (pre-lock, so the source survives).
   def move_to(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     from_coord = Coordinate.from_key(from)
     tile_klass = tile_klass_name
     tile_obj = tile
@@ -762,28 +733,16 @@ class TurnPhase::SettlementMovePhase < TurnPhase
       from_row: from_coord.row, from_col: from_coord.col,
       board_contents: game.board_contents, player_order: game.current_player.order, hand: hand_arg
     ).include?([ row, col ])
-    engine.record_move(
-      action: "move_settlement",
-      deliberate: true,
-      reversible: true,
-      from: from,
-      to: Coordinate.new(row, col).to_key,
-      payload: { "tile_klass" => tile_klass },
-      message: "#{game.current_player.player.handle} moved a settlement to [#{row}, #{col}]"
-    )
-    game.board_contents_will_change!
-    game.board_contents.move_settlement(*from_coord, row, col)
     phase_result = transition(
       TurnPhase::Events::DestinationChosen.new,
       TurnPhase::Facts::DestinationChoice.new(
         next_phase: TurnPhase::MandatoryBuildPhase.new(chosen_terrain: game.turn_phase.chosen_terrain)
       )
     )
+    # The action is over before the move's Aftermath, so the tile forfeit sees it as used.
     game.turn_phase = phase_result.next_phase
     game.current_player.mark_tile_used!(tile_klass)
-    engine.after_piece_moved(game.current_player, row, col)
-    game.current_player.save
-    game.save
+    engine.move_piece(from_coord.to_a, [ row, col ], by: game.current_player, payload: { "tile_klass" => tile_klass })
   end
 
   def transition(event, facts)
@@ -850,9 +809,7 @@ class TurnPhase::ResettlementPhase < TurnPhase
   # the tile validates the single-step destination against the remaining budget.
   def move_to(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     from_coord = Coordinate.from_key(from)
     tile_klass = tile_klass_name
     tile_obj = tile
@@ -872,14 +829,7 @@ class TurnPhase::ResettlementPhase < TurnPhase
       else
         TurnPhase::ResettlementPhase.new(budget: new_budget, moves: new_moves)
       end
-    engine.log_piece_movement_steps(
-      action: "move_settlement",
-      game_player: game.current_player,
-      from_row: from_coord.row, from_col: from_coord.col,
-      path: [ [ row, col ] ],
-      payload: { "tile_klass" => tile_klass },
-      message_piece: "settlement"
-    )
+    engine.move_piece(from_coord.to_a, [ row, col ], by: game.current_player, payload: { "tile_klass" => tile_klass })
     if new_budget <= 0
       game.current_player.mark_tile_used!(tile_klass)
       game.turn_phase = next_phase
@@ -890,8 +840,6 @@ class TurnPhase::ResettlementPhase < TurnPhase
       )
       game.turn_phase = phase_result.next_phase
     end
-    game.current_player.save
-    game.save
   end
 
   def budget
@@ -949,9 +897,7 @@ end
 module TurnPhase::MeepleOrchestration
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     tile_klass = tile_klass_name
     tile = game_player.find_unused_tile(tile_klass)
@@ -963,11 +909,10 @@ module TurnPhase::MeepleOrchestration
     if from
       # complete a ship or wagon move to destination
       return "Not available" unless engine.legal_targets.include?([ row, col ])
-      movement_result = case tile_obj.meeple_kind
-      when "ship"  then move_ship(row, col, game_player, tile_klass:, engine:)
-      when "wagon" then move_wagon(row, col, game_player, tile_klass:, engine:)
-      end
-      return movement_result if movement_result.is_a?(String)
+      kind = tile_obj.meeple_kind
+      source = Coordinate.from_key(from).to_a
+      meeple_phase_after_step(row, col, tile_klass, engine:)
+      engine.move_piece(source, [ row, col ], by: game_player, action: "move_#{kind}", piece_name: kind, payload: { "klass" => tile_klass })
       movement_step = true
     elsif game.board_contents.wagon_at?(row, col) &&
           game.board_contents.player_at(row, col) == game_player.order
@@ -980,46 +925,31 @@ module TurnPhase::MeepleOrchestration
       return "Not available"  # handled by popup: remove_meeple
     else
       return "Not available" unless engine.legal_targets.include?([ row, col ])
-      place_meeple(tile_obj.meeple_kind, row, col, game_player, tile_klass:, engine:)
+      engine.place_piece(tile_obj.meeple_kind.to_sym, [ [ row, col ] ], by: game_player, tile_klass:)
     end
 
     unless movement_step && game.turn_phase.meeple_movement?
       game_player.mark_tile_used!(tile_klass)
       engine.reset_to_mandatory
     end
-    game_player.save
-    game.save
   end
 
   # Remove the player's own placed meeple (warrior/ship/wagon), returning it to
   # supply.
   def remove_meeple(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     tile_klass = tile_klass_name
     tile = game_player.find_unused_tile(tile_klass)
     return "Not available" unless tile
 
-    if game.board_contents.warrior_at?(row, col) &&
-       game.board_contents.player_at(row, col) == game_player.order
-      remove_warrior(row, col, game_player, tile_klass:, engine:)
-    elsif game.board_contents.ship_at?(row, col) &&
-          game.board_contents.player_at(row, col) == game_player.order
-      remove_ship(row, col, game_player, tile_klass:, engine:)
-    elsif game.board_contents.wagon_at?(row, col) &&
-          game.board_contents.player_at(row, col) == game_player.order
-      remove_wagon(row, col, game_player, tile_klass:, engine:)
-    else
-      return "Not available"
-    end
+    return "Not available" unless game.board_contents.meeple_at(row, col) &&
+      game.board_contents.player_at(row, col) == game_player.order
+    engine.remove_piece([ row, col ], by: game_player, payload: { "klass" => tile_klass })
 
     game_player.mark_tile_used!(tile_klass)
     engine.reset_to_mandatory
-    game_player.save
-    game.save
   end
 
   # Select the player's own ship/wagon as the source of a move (a warrior has
@@ -1027,9 +957,7 @@ module TurnPhase::MeepleOrchestration
   # MeepleActionPhase).
   def select_meeple(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     tile_klass = tile_klass_name
     tile = game_player.find_unused_tile(tile_klass)
@@ -1065,108 +993,9 @@ module TurnPhase::MeepleOrchestration
       nil
     )
     game.turn_phase = phase_result.next_phase
-    game.save
   end
 
   private
-
-  PLACE_MESSAGES = { "warrior" => "a warrior", "ship" => "their ship", "wagon" => "their wagon" }.freeze
-
-  def place_meeple(kind, row, col, game_player, tile_klass:, engine:)
-    engine.record_move(
-      action: "place_#{kind}",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      to: "[#{row}, #{col}]",
-      payload: { "klass" => tile_klass },
-      message: "#{game_player.player.handle} placed #{PLACE_MESSAGES.fetch(kind)} at [#{row}, #{col}]"
-    )
-    game = engine.game
-    game.board_contents_will_change!
-    game.board_contents.public_send("place_#{kind}", row, col, game_player.order)
-    game_player.public_send("decrement_#{kind}_supply!")
-    engine.after_piece_placed(game_player, row, col)
-  end
-
-  def remove_warrior(row, col, game_player, tile_klass:, engine:)
-    engine.record_move(
-      action: "remove_warrior",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      from: "[#{row}, #{col}]",
-      payload: { "klass" => tile_klass },
-      message: "#{game_player.player.handle} removed a warrior from [#{row}, #{col}]"
-    )
-    game = engine.game
-    game.board_contents_will_change!
-    game.board_contents.remove(row, col)
-    game_player.increment_warrior_supply!
-    engine.apply_tile_forfeit(game_player)
-  end
-
-  def remove_ship(row, col, game_player, tile_klass:, engine:)
-    engine.record_move(
-      action: "remove_ship",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      from: "[#{row}, #{col}]",
-      payload: { "klass" => tile_klass },
-      message: "#{game_player.player.handle} removed their ship from [#{row}, #{col}]"
-    )
-    game = engine.game
-    game.board_contents_will_change!
-    game.board_contents.remove(row, col)
-    game_player.increment_ship_supply!
-    engine.apply_tile_forfeit(game_player)
-  end
-
-  def move_ship(row, col, game_player, tile_klass:, engine:)
-    from_coord = Coordinate.from_key(from)
-    meeple_phase_after_step(row, col, tile_klass, engine:)
-
-    engine.log_piece_movement_steps(
-      action: "move_ship",
-      game_player: game_player,
-      from_row: from_coord.row, from_col: from_coord.col,
-      path: [ [ row, col ] ],
-      payload: { "klass" => tile_klass },
-      message_piece: "ship"
-    )
-  end
-
-  def remove_wagon(row, col, game_player, tile_klass:, engine:)
-    engine.record_move(
-      action: "remove_wagon",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      from: "[#{row}, #{col}]",
-      payload: { "klass" => tile_klass },
-      message: "#{game_player.player.handle} removed their wagon from [#{row}, #{col}]"
-    )
-    game = engine.game
-    game.board_contents_will_change!
-    game.board_contents.remove(row, col)
-    game_player.increment_wagon_supply!
-    engine.apply_tile_forfeit(game_player)
-  end
-
-  def move_wagon(row, col, game_player, tile_klass:, engine:)
-    from_coord = Coordinate.from_key(from)
-    meeple_phase_after_step(row, col, tile_klass, engine:)
-
-    engine.log_piece_movement_steps(
-      action: "move_wagon",
-      game_player: game_player,
-      from_row: from_coord.row, from_col: from_coord.col,
-      path: [ [ row, col ] ],
-      payload: { "klass" => tile_klass },
-      message_piece: "wagon"
-    )
-  end
 
   # A ship/wagon move step never swaps the phase before this runs, so
   # budget/type/klass_name read from self (the phase currently dispatching the
@@ -1323,12 +1152,10 @@ class TurnPhase::TargetedRemovalPhase < TurnPhase
 
   # Remove a targeted settlement (State pattern: this phase owns the action's
   # orchestration; the engine supplies the shared primitives it calls —
-  # capture_undo_snapshot / legal_targets / record_move / apply_tile_forfeit).
+  # legal_targets / record_move / apply_tile_forfeit).
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
 
     return "Not a valid target" unless engine.legal_targets.include?([ row, col ])
@@ -1339,21 +1166,11 @@ class TurnPhase::TargetedRemovalPhase < TurnPhase
     tile_used = phase_result.action_completed
     meeple = game.board_contents.meeple_at(row, col)
 
-    engine.record_move(
-      action: "remove_settlement",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      from: "[#{row}, #{col}]",
-      to: "player_#{owner_order}_supply",
+    engine.remove_piece(
+      [ row, col ], by: game_player, action: "remove_settlement",
       payload: { "owner_order" => owner_order, "tile_used" => tile_used, "meeple" => meeple },
       message: "#{game_player.player.handle} removed a #{meeple || 'settlement'} of #{owner.player.handle} from [#{row}, #{col}]"
     )
-
-    game.board_contents_will_change!
-    game.board_contents.remove(row, col)
-    owner.return_piece_to_supply!(meeple)
-    engine.apply_tile_forfeit(owner)
 
     if tile_used
       game_player.mark_tile_used!(tile_klass_name)
@@ -1361,10 +1178,6 @@ class TurnPhase::TargetedRemovalPhase < TurnPhase
     else
       game.turn_phase = phase_result.next_phase
     end
-
-    owner.save
-    game_player.save
-    game.save
   end
 
   def serialize
@@ -1447,12 +1260,10 @@ class TurnPhase::CityHallPhase < TurnPhase
 
   # Place the City Hall's 7-hex cluster (State pattern: this phase owns the
   # action's orchestration; the engine supplies the shared primitives it calls
-  # — capture_undo_snapshot / legal_targets / record_move / reset_to_mandatory).
+  # — legal_targets / record_move / reset_to_mandatory).
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     return "No City Hall tile" unless game_player.find_unused_tile("CityHallTile")
     return "Not available" unless engine.legal_targets.include?([ row, col ])
@@ -1460,29 +1271,9 @@ class TurnPhase::CityHallPhase < TurnPhase
     tile_obj = Tiles::Location::CityHallTile.new(0)
     cluster = tile_obj.cluster_hexes(row, col, game.board_contents)
 
-    engine.record_move(
-      action: "place_city_hall",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      to: "[#{row}, #{col}]",
-      message: "#{game_player.player.handle} placed their City Hall at [#{row}, #{col}]"
-    )
-
-    game.board_contents_will_change!
-    cluster.each { |r, c| game.board_contents.place_city_hall_hex(r, c, game_player.order) }
-    game_player.decrement_city_hall_supply!
     game_player.mark_tile_permanently_used!("CityHallTile")
-    cluster.each do |r, c|
-      engine.check_ambassadors_goal(game_player, r, c)
-      engine.check_shepherds_goal(game_player, r, c, game.board_contents.terrain_at(r, c))
-      engine.check_rovers_goal(game_player, r, c)
-      engine.apply_tile_pickup(game_player, r, c)
-    end
-    cluster.map(&:first).uniq.each { |r| engine.check_mayors_goal(game_player, r) }
+    engine.place_piece(:city_hall, cluster, by: game_player)
     engine.reset_to_mandatory
-    game_player.save
-    game.save
   end
 
   def serialize
@@ -1521,36 +1312,15 @@ class TurnPhase::SetAsidePhase < TurnPhase
 
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     return "No Temple tile" unless game_player.find_unused_tile(tile_klass_name)
     return "Not available" unless engine.legal_targets.include?([ row, col ])
 
-    engine.record_move(
-      action: "set_aside_settlement",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      from: "[#{row}, #{col}]",
-      to: "set_aside",
-      message: "#{game_player.player.handle} set aside a settlement from [#{row}, #{col}]"
-    )
-    piece = %w[wagon ship warrior].find { |kind| game.board_contents.public_send("#{kind}_at?", row, col) } || "settlement"
-    game.board_contents_will_change!
-    game.board_contents.remove(row, col)
-    # An empty supply with nothing set aside means this player triggered the ending; a set-aside
-    # settlement withdraws that trigger until it is built.
-    if piece == "settlement" && game_player.settlements_remaining.zero? && game_player.set_aside_settlements_count.zero? && game.end_trigger_count.positive?
-      game.end_trigger_count -= 1
-    end
-    game_player.set_aside_settlement!(piece)
-    engine.apply_tile_forfeit(game_player)
+    engine.remove_piece([ row, col ], by: game_player, to: :set_aside, action: "set_aside_settlement",
+                        message: "#{game_player.player.handle} set aside a settlement from [#{row}, #{col}]")
     game_player.mark_tile_used!(tile_klass_name)
     engine.reset_to_mandatory
-    game_player.save
-    game.save
   end
 
   def serialize
@@ -1582,31 +1352,18 @@ class TurnPhase::ScoutPhase < TurnPhase
 
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     return "Not available" unless game_player.find_unused_tile(klass_name)
     return "Not available" unless engine.legal_targets.include?([ row, col ])
 
-    engine.record_move(
-      action: "place_scout",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      to: "[#{row}, #{col}]",
-      message: "#{game_player.player.handle} placed a Scout at [#{row}, #{col}]"
-    )
-    game.board_contents_will_change!
-    game.board_contents.place_scout(row, col, game_player.order)
+    engine.place_piece(:scout, [ [ row, col ] ], by: game_player)
     if remaining > 1
       game.turn_phase = self.class.new(remaining: remaining - 1, chosen_terrain: chosen_terrain)
     else
       game_player.mark_tile_used!(klass_name)
       engine.reset_to_mandatory
     end
-    game_player.save
-    game.save
   end
 
   def serialize
@@ -1639,16 +1396,12 @@ class TurnPhase::CanoePhase < TurnPhase
 
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     game_player = game.current_player
     return "Not available" unless engine.legal_targets.include?([ row, col ])
 
-    engine.build_on_terrain(game.board_contents.terrain_at(row, col), row, col, game_player, tile_klass: "CanoeTile")
+    engine.place_piece(:settlement, [ [ row, col ] ], by: game_player, tile_klass: "CanoeTile")
     engine.finish_reaction!
-    game_player.save
-    game.save
   end
 
   def serialize
@@ -1727,28 +1480,21 @@ class TurnPhase::SiloPhase < TurnPhase
 
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     return "Not available" unless engine.legal_targets.include?([ row, col ])
     game_player = game.current_player
 
     if mode == "build"
-      engine.build_on_terrain(game.board_contents.terrain_at(row, col), row, col, game_player)
+      engine.place_piece(:settlement, [ [ row, col ] ], by: game_player)
     elsif from.nil?
       return select_source(row, col, engine)
     else
-      from_row, from_col = Coordinate.from_key(from).to_a
-      engine.log_piece_movement_steps(
-        action: "move_settlement", game_player: game_player, from_row:, from_col:,
-        path: [ [ row, col ] ], payload: { "tile_klass" => "SiloAction" }, message_piece: "settlement"
-      )
+      engine.move_piece(Coordinate.from_key(from).to_a, [ row, col ], by: game_player, payload: { "tile_klass" => "SiloAction" })
     end
     game.turn_phase = with_remaining(remaining - 1)
-    game_player.save
+    game_player.save # advance_silo may finish the game, whose broadcast reloads players
     # After the 3rd piece the next Silo starts; after the last Silo's, the player ends the turn (or undoes).
     engine.advance_silo if remaining == 1 && silo < of
-    game.save
   end
 
   def with_remaining(count)
@@ -1770,7 +1516,6 @@ class TurnPhase::SiloPhase < TurnPhase
     engine.record_move(action: "select_settlement", deliberate: true, reversible: true, from: key,
                        message: "#{engine.game.current_player.player.handle} selected a settlement at #{key}")
     engine.game.turn_phase = self.class.new(silo: silo, of: of, mode: mode, remaining: remaining, from: key)
-    engine.game.save
   end
 
   # Where a piece may go: empty hexes of suitable terrain next to any of your pieces.
@@ -1821,26 +1566,12 @@ class TurnPhase::VolcanoPhase < TurnPhase
 
   def click(coordinate, engine)
     row, col = coordinate.row, coordinate.col
-    engine.capture_undo_snapshot
     game = engine.game
-    game.instantiate
     return "Not available" unless engine.legal_targets.include?([ row, col ])
     game_player = game.current_player
     meeple = game.board_contents.meeple_at(row, col)
-    engine.record_move(
-      action: "volcano_remove",
-      deliberate: true,
-      reversible: true,
-      game_player: game_player,
-      from: "[#{row}, #{col}]",
-      payload: { "meeple" => meeple },
-      message: "#{game_player.player.handle} removed a #{meeple || 'settlement'} from [#{row}, #{col}] (Volcano)"
-    )
-    game.board_contents_will_change!
-    game.board_contents.remove(row, col)
-    engine.apply_tile_forfeit(game_player)
-    game_player.save
+    engine.remove_piece([ row, col ], by: game_player, to: :discard, action: "volcano_remove", payload: { "meeple" => meeple },
+                        message: "#{game_player.player.handle} removed a #{meeple || 'settlement'} from [#{row}, #{col}] (Volcano)")
     game.turn_phase = self.class.new(remaining: remaining - 1)
-    game.save
   end
 end
