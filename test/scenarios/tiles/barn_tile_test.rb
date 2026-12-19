@@ -33,6 +33,27 @@ class BarnTileTest < ActiveSupport::TestCase
     assert_not_includes scenario.usable_tiles(0), "BarnTile"
   end
 
+  # Game 158: an empty hex clicked as the source, then clicked again, raised a 500.
+  test "refuses an empty hex as the settlement to move, leaving the move to start over" do
+    scenario = GameScenario.new(hands: { 0 => "G" })
+    moving_spot = [ 10, 10 ]
+    stationary_spot = [ 0, 8 ]
+    destination = [ 0, 9 ]
+    scenario.place_settlement(0, at: moving_spot)
+    scenario.place_settlement(0, at: stationary_spot)
+    scenario.give_tile(0, "BarnTile", from: [ 0, 0 ])
+
+    scenario.activate_tile(:barn)
+    assert_raises(GameScenario::IllegalMove) { scenario.select_settlement(at: destination) }
+    assert_raises(GameScenario::IllegalMove) { scenario.select_settlement(at: destination) }
+
+    scenario.select_settlement(at: moving_spot)
+    scenario.move_step(to: destination)
+
+    assert_equal 0, scenario.owner_at(destination)
+    assert_nil scenario.owner_at(moving_spot)
+  end
+
   test "moves anywhere on the played terrain when no other settlement is adjacent to one" do
     scenario = GameScenario.new(hands: { 0 => "G" })
     moving_spot = [ 10, 10 ]

@@ -174,9 +174,11 @@ class GameTest < ActiveSupport::TestCase
   test "select_settlement sets current_action from when in paddock action" do
     game = games(:game2player)
     chris = game_players(:chris)
+    game.boards = [ [ 1, 0 ], [ 5, 0 ], [ 0, 0 ], [ 4, 0 ] ]
     game.board_contents = BoardState.new.tap { |s| s.place_settlement(5, 5, chris.order) }
     game.current_action = { "type" => "paddock" }
     game.save
+    chris.update!(tiles: [ { "klass" => "PaddockTile", "from" => "[2, 0]", "used" => false } ])
 
     engine(game).click(Coordinate.new(5, 5))
     game.reload

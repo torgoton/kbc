@@ -150,9 +150,11 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
   test "POST action dispatches to select_settlement when paddock action has no from" do
     game = games(:game2player)
     chris = game_players(:chris)
+    game.boards = [ [ 1, 0 ], [ 5, 0 ], [ 0, 0 ], [ 4, 0 ] ]
     game.current_action = { "type" => "paddock" }
     game.board_contents = BoardState.new.tap { |s| s.place_settlement(5, 5, chris.order) }
     game.save
+    chris.update!(tiles: [ { "klass" => "PaddockTile", "from" => "[2, 0]", "used" => false } ])
 
     post action_game_url(game), params: { build_row: 5, build_col: 5 }
 
@@ -181,9 +183,11 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
   test "POST action dispatches to select_settlement when harbor action has no from" do
     game = games(:game2player)
     chris = game_players(:chris)
+    game.boards = [ [ 7, 0 ], [ 5, 0 ], [ 0, 0 ], [ 4, 0 ] ]
     game.current_action = { "type" => "harbor" }
     game.board_contents = BoardState.new.tap { |s| s.place_settlement(5, 5, chris.order) }
     game.save
+    chris.update!(tiles: [ { "klass" => "HarborTile", "from" => "[2, 0]", "used" => false } ])
 
     post action_game_url(game), params: { build_row: 5, build_col: 5 }
 
