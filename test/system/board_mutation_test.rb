@@ -160,6 +160,19 @@ class BoardMutationSystemTest < ApplicationSystemTestCase
     assert_equal 1, player(0).set_aside_settlements_count
   end
 
+  test "hexes stay highlighted when the browser repaints slowly" do
+    s = GameScenario.new
+    spot = s.empty_hexes("G", 1).first
+    s.place_settlement(0, at: spot)
+    s.give_tile(0, "TempleTile", from: [ 0, 0 ])
+    play_as(s, 0)
+    # Turbo waits for a frame before swapping in a broadcast; a busy browser takes longer than 50ms.
+    page.execute_script("window.requestAnimationFrame = (cb) => setTimeout(cb, 200)")
+
+    activate_tile("temple")
+    assert_selector "#map-cell-#{spot[0]}-#{spot[1]}.selectable"
+  end
+
   test "emptying a location lets the Canoe holder build once the mover confirms" do
     s = GameScenario.new(hands: { 0 => "G", 1 => "D" })
     grass = s.empty_hexes("G", 1).first
