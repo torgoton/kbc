@@ -814,10 +814,12 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_includes capture_turbo_stream_broadcasts("user_#{bystander.id}").map { |e| e["target"] }, "dashboard-waiting-games"
   end
 
-  test "join broadcasts game update so waiting players see the game start" do
+  # A waiting table shows the table page, not the game, so nobody is subscribed to the game yet:
+  # the opener is redirected (broadcast_redirect) and the joiner follows the response.
+  test "join renders nothing for the game's own stream" do
     game = games(:waiting_game)
 
-    assert_turbo_stream_broadcasts("game_#{game.id}") do
+    assert_no_turbo_stream_broadcasts("game_#{game.id}") do
       post join_game_url(game)
     end
   end
