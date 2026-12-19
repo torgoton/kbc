@@ -20,10 +20,12 @@ class RealTimeGamesTest < ApplicationSystemTestCase
     using_session(:joiner) do
       within("#dashboard-realtime-games") { assert_text "Game #{game.id}" }
       within("#dashboard-realtime-games") { submit_form find("form") }
-      assert_selector "#game-area"
+      # Joining starts the game, broadcasts it, then renders the game page, while the opener loads
+      # it too: under parallel test load that has taken up to 14s.
+      assert_selector "#game-area", wait: 20
     end
 
-    assert_selector "#game-area"
+    assert_selector "#game-area", wait: 20
     assert game.reload.playing?
   end
 
