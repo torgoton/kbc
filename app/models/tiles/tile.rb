@@ -106,6 +106,13 @@ module Tiles
       phase_class ? :phase : raise(NotImplementedError, "#{self.class.name} must declare its activation")
     end
 
+    # What a :special tile offers when clicked: one button each, {label:, copy:, mode:, via:, disabled:}
+    # (see TurnEngine#activate_tile). Empty for a tile with a plain button (Outpost) or none.
+    def activation_choices(engine:, player:) = []
+
+    # A warning shown above the choices, or nil.
+    def activation_warning = nil
+
     # The tile's Sub-phase for select_action, or why it can't be selected (a String).
     def selected_phase(game:, type:)
       args = phase_args(game:, type:)

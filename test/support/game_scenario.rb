@@ -62,6 +62,11 @@ class GameScenario
   end
 
   # Activate a held Cathedral tile with its modal choice: "add" or "build".
+  # Uses a :special tile through TurnEngine#activate_tile (Outpost, Fort, Cathedral, Bazaar, Spy Network).
+  def activate_special_tile(tile_klass, copy: nil, mode: nil, via: nil)
+    perform { |engine| engine.activate_tile(tile_klass, copy, mode, via) }
+  end
+
   def activate_cathedral(mode)
     perform { |engine| engine.activate_cathedral(mode) }
   end

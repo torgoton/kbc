@@ -25,22 +25,22 @@ class BazaarUiTest < ActionDispatch::IntegrationTest
     get game_url(@game)
 
     assert_select ".player-tile-popup .meeple-popup" do
-      assert_select "form[action='#{activate_bazaar_game_path(@game, klass: "FarmTile")}'] button", text: "Copy Farm"
-      assert_select "form[action='#{activate_bazaar_game_path(@game, klass: "CathedralTile", mode: "add")}'] button", text: "Copy Cathedral: Add 1 to Count"
-      assert_select "form[action='#{activate_bazaar_game_path(@game, klass: "CathedralTile", mode: "build")}'] button", text: "Copy Cathedral: Build (2 left)"
+      assert_select "form[action='#{activate_tile_game_path(@game, tile: "BazaarTile", copy: "FarmTile")}'] button", text: "Copy Farm"
+      assert_select "form[action='#{activate_tile_game_path(@game, tile: "BazaarTile", copy: "CathedralTile", mode: "add")}'] button", text: "Copy Cathedral: Add 1 to Count"
+      assert_select "form[action='#{activate_tile_game_path(@game, tile: "BazaarTile", copy: "CathedralTile", mode: "build")}'] button", text: "Copy Cathedral: Build (2 left)"
       assert_select "button", text: "Cancel"
     end
   end
 
   test "POST activate_bazaar copies the action: Bazaar is selected and the Farm phase begins" do
-    post activate_bazaar_game_url(@game, klass: "FarmTile")
+    post activate_tile_game_url(@game, tile: "BazaarTile", copy: "FarmTile")
 
     assert_equal "farm", @game.reload.current_action["type"]
     assert_equal %w[select_action bazaar_copy], @game.moves.order(:order).pluck(:action)
   end
 
   test "POST activate_bazaar refuses a tile that is not offered" do
-    post activate_bazaar_game_url(@game, klass: "CanoeTile")
+    post activate_tile_game_url(@game, tile: "BazaarTile", copy: "CanoeTile")
 
     assert_equal "mandatory", @game.reload.current_action["type"]
     assert_empty @game.moves
@@ -50,7 +50,7 @@ class BazaarUiTest < ActionDispatch::IntegrationTest
     delete session_url
     post session_url, params: { email_address: "paula@example.com", password: "password" }
 
-    post activate_bazaar_game_url(@game, klass: "FarmTile")
+    post activate_tile_game_url(@game, tile: "BazaarTile", copy: "FarmTile")
 
     assert_equal "mandatory", @game.reload.current_action["type"]
   end

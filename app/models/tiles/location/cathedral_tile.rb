@@ -7,6 +7,12 @@ module Tiles
                     "adjacent if possible, using up 1 from the count for each.".freeze
 
       def activation = :special
+
+      def activation_choices(engine:, player:)
+        count = player.cathedral_count
+        [ { label: "Add 1 to Count", mode: "add" },
+          { label: "Build (#{count} left)", mode: "build", disabled: count.zero? } ]
+      end
       def builds_settlement? = true
       def uses_played_terrain? = true
       def repeats_build? = true

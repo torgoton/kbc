@@ -1450,12 +1450,10 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to game_url(game)
   end
 
-  test "end_tile_action and activate_outpost redirect for html" do
+  test "end_tile_action redirects for html" do
     game = games(:game2player)
 
     post end_tile_action_game_url(game)
-    assert_redirected_to game_url(game)
-    post activate_outpost_game_url(game)
     assert_redirected_to game_url(game)
   end
 
@@ -1465,10 +1463,11 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     [
       confirm_canoe_game_url(game),
       skip_canoe_game_url(game),
-      activate_fort_game_url(game),
-      activate_cathedral_game_url(game, mode: "build"),
-      activate_bazaar_game_url(game, klass: "FarmTile"),
-      activate_spy_game_url(game, klass: "FarmTile")
+      activate_tile_game_url(game, tile: "OutpostTile"),
+      activate_tile_game_url(game, tile: "FortTile"),
+      activate_tile_game_url(game, tile: "CathedralTile", mode: "build"),
+      activate_tile_game_url(game, tile: "BazaarTile", copy: "FarmTile"),
+      activate_tile_game_url(game, tile: "SpyNetworkTile", copy: "FarmTile")
     ].each do |url|
       post url
       assert_response :no_content, url

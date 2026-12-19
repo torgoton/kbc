@@ -82,4 +82,45 @@ class TileActivationTest < ActiveSupport::TestCase
       assert_equal phase.class, TurnPhase.deserialize(phase.serialize).class, tile.class.name
     end
   end
+
+  # TurnEngine#activate_tile: the one way to use a :special tile.
+  test "activate_tile starts the tile's action through the engine" do
+    scenario = GameScenario.new(hands: { 0 => "G" })
+    scenario.place_settlement(0, at: [ 19, 19 ])
+    scenario.give_tile(0, "OutpostTile", from: [ 0, 0 ])
+
+    scenario.activate_special_tile("OutpostTile")
+
+    assert_not_includes scenario.usable_tiles(0), "OutpostTile"
+  end
+
+  test "activate_tile refuses a tile the player does not hold" do
+    scenario = GameScenario.new
+    error = assert_raises(GameScenario::IllegalMove) { scenario.activate_special_tile("OutpostTile") }
+    assert_equal "Not available", error.message
+  end
+
+  test "activate_tile refuses a held tile that is not special, and names that are not tiles" do
+    scenario = GameScenario.new
+    scenario.give_tile(0, "FarmTile", from: [ 0, 0 ])
+
+    [ "FarmTile", "Tile::CATEGORIES", "Nonsense", nil ].each do |name|
+      assert_raises(GameScenario::IllegalMove, name.inspect) { scenario.activate_special_tile(name) }
+    end
+  end
+
+  test "a special tile's choices are what activate_tile accepts" do
+    scenario = GameScenario.new(hands: { 0 => "G" })
+    scenario.give_tile(0, "CathedralTile", from: [ 0, 0 ])
+    game = scenario.game
+    game.instantiate
+    player = game.current_player
+    engine = TurnEngine.new(game)
+
+    choices = Tiles::Location::CathedralTile.new(0).activation_choices(engine:, player:)
+
+    assert_equal %w[add build], choices.map { |choice| choice[:mode] }
+    assert_equal [ false, true ], choices.map { |choice| !!choice[:disabled] }
+    assert_empty Tiles::Nomad::OutpostTile.new(0).activation_choices(engine:, player:)
+  end
 end

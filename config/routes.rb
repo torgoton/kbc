@@ -81,13 +81,9 @@ Rails.application.routes.draw do
       post :undo_max_moves
       post :select_action
       post :end_tile_action
-      post :activate_outpost
+      post :activate_tile
       post :remove_meeple
       post :select_meeple
-      post :activate_fort
-      post :activate_cathedral
-      post :activate_bazaar
-      post :activate_spy
       post :silo_choice
       post :choose_temple_piece
       post :skip_canoe

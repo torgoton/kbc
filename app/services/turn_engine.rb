@@ -185,6 +185,22 @@ class TurnEngine
     @reaction_done = true
   end
 
+  # The one way to use a held :special tile (CONTEXT.md: Activation). The tile is one the current
+  # player holds; copy, mode and via pick a choice it offers (Tile#activation_choices). Each
+  # activate_* below checks that the choice is open.
+  def activate_tile(tile_klass, copy = nil, mode = nil, via = nil)
+    return "Not available" unless (@game.current_player.tiles || []).any? { |t| t["klass"] == tile_klass }
+    tile = Tiles::Tile.for_klass(tile_klass)&.new(0)
+    return "Not available" unless tile&.activation == :special
+    if tile.outpost_tile? then activate_outpost
+    elsif tile.fort_tile? then activate_fort_tile
+    elsif tile.cathedral_tile? then activate_cathedral(mode)
+    elsif tile.bazaar_tile? then activate_bazaar(copy, mode)
+    elsif tile.spy_network_tile? then activate_spy(copy, mode, via)
+    else "Not available"
+    end
+  end
+
   def activate_outpost
     game_player = @game.current_player
     return "No outpost tile" unless game_player.find_unused_tile("OutpostTile")
@@ -1508,7 +1524,7 @@ class TurnEngine
   # Every player action runs in the action frame (see #action).
   module Framed
     %i[click remove_meeple select_meeple select_action end_tile_action end_turn undo_last_move undo_max
-       activate_outpost activate_fort_tile activate_cathedral activate_bazaar activate_spy
+       activate_tile activate_outpost activate_fort_tile activate_cathedral activate_bazaar activate_spy
        skip_canoe confirm_canoe silo_choice choose_temple_piece].each do |name|
       define_method(name) { |*args, **kw| action { super(*args, **kw) } }
     end

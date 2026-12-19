@@ -15,7 +15,7 @@
       <% selectable = my_turn && engine.outpost_activatable?(tile) %>
       <% state = outpost_on ? "tile-active" : used ? "tile-used" : selectable ? "tile-activatable" : "tile-inactive" %>
       <% if selectable %>
-        <%= button_to activate_outpost_game_path(game) do %>
+        <%= button_to activate_tile_game_path(game, tile: tile["klass"]) do %>
           <div class="player-tile <%= state %> <%= category %> spin">
             <div class="tile-container outpost"></div>
             <div class="tile-tooltip"><%= description.html_safe %></div>
@@ -33,7 +33,8 @@
       <% activatable = my_turn && engine.tile_activatable?(tile) %>
       <% state = active ? "tile-active" : used ? "tile-used" : activatable ? "tile-activatable" : "tile-inactive" %>
 
-      <% if activatable && tile_obj.fort_tile? %>
+      <% choices = activatable && tile_obj.activation == :special ? tile_obj.activation_choices(engine:, player:) : [] %>
+      <% if choices.any? %>
         <div class="player-tile-popup"
              data-controller="meeple-popup"
              data-action="click->meeple-popup#toggle">
@@ -42,58 +43,14 @@
             <div class="tile-tooltip"><%= description.html_safe %></div>
           </div>
           <div data-meeple-popup-target="popup" class="meeple-popup hidden">
-            <span class="popup-warning">Cannot be undone!</span>
-            <%= button_to "Draw & Build", activate_fort_game_path(game),
-                  class: "popup-btn", data: { turbo_stream: true } %>
-            <button data-action="click->meeple-popup#cancel" class="popup-btn popup-btn-cancel">Cancel</button>
-          </div>
-        </div>
-      <% elsif activatable && tile_obj.bazaar_tile? %>
-        <div class="player-tile-popup"
-             data-controller="meeple-popup"
-             data-action="click->meeple-popup#toggle">
-          <div class="player-tile <%= state %> <%= category %>">
-            <div class="tile-container <%= type %>"></div>
-            <div class="tile-tooltip"><%= description.html_safe %></div>
-          </div>
-          <div data-meeple-popup-target="popup" class="meeple-popup hidden">
-            <% engine.bazaar_entries(player).each do |entry| %>
-              <%= button_to entry[:label], activate_bazaar_game_path(game, klass: entry[:klass], mode: entry[:mode]),
-                    class: "popup-btn", data: { turbo_stream: true } %>
+            <% if tile_obj.activation_warning %>
+              <span class="popup-warning"><%= tile_obj.activation_warning %></span>
             <% end %>
-            <button data-action="click->meeple-popup#cancel" class="popup-btn popup-btn-cancel">Cancel</button>
-          </div>
-        </div>
-      <% elsif activatable && tile_obj.spy_network_tile? %>
-        <div class="player-tile-popup"
-             data-controller="meeple-popup"
-             data-action="click->meeple-popup#toggle">
-          <div class="player-tile <%= state %> <%= category %>">
-            <div class="tile-container <%= type %>"></div>
-            <div class="tile-tooltip"><%= description.html_safe %></div>
-          </div>
-          <div data-meeple-popup-target="popup" class="meeple-popup hidden">
-            <% engine.spy_entries(player).each do |entry| %>
-              <%= button_to entry[:label], activate_spy_game_path(game, klass: entry[:klass], mode: entry[:mode], via: entry[:via]),
-                    class: "popup-btn", data: { turbo_stream: true } %>
+            <% choices.each do |choice| %>
+              <%= button_to choice[:label],
+                    activate_tile_game_path(game, tile: tile["klass"], copy: choice[:copy], mode: choice[:mode], via: choice[:via]),
+                    class: "popup-btn", disabled: choice[:disabled], data: { turbo_stream: true } %>
             <% end %>
-            <button data-action="click->meeple-popup#cancel" class="popup-btn popup-btn-cancel">Cancel</button>
-          </div>
-        </div>
-      <% elsif activatable && tile_obj.cathedral_tile? %>
-        <% count = player.cathedral_count %>
-        <div class="player-tile-popup"
-             data-controller="meeple-popup"
-             data-action="click->meeple-popup#toggle">
-          <div class="player-tile <%= state %> <%= category %>">
-            <div class="tile-container <%= type %>"></div>
-            <div class="tile-tooltip"><%= description.html_safe %></div>
-          </div>
-          <div data-meeple-popup-target="popup" class="meeple-popup hidden">
-            <%= button_to "Add 1 to Count", activate_cathedral_game_path(game, mode: "add"),
-                  class: "popup-btn", data: { turbo_stream: true } %>
-            <%= button_to "Build (#{count} left)", activate_cathedral_game_path(game, mode: "build"),
-                  class: "popup-btn", disabled: count.zero?, data: { turbo_stream: true } %>
             <button data-action="click->meeple-popup#cancel" class="popup-btn popup-btn-cancel">Cancel</button>
           </div>
         </div>

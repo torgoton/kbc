@@ -17,8 +17,8 @@ class CathedralUiTest < ActionDispatch::IntegrationTest
     get game_url(@game)
 
     assert_select ".player-tile-popup .meeple-popup" do
-      assert_select "form[action='#{activate_cathedral_game_path(@game, mode: "add")}'] button", text: "Add 1 to Count"
-      assert_select "form[action='#{activate_cathedral_game_path(@game, mode: "build")}'] button:not([disabled])", text: "Build (2 left)"
+      assert_select "form[action='#{activate_tile_game_path(@game, tile: "CathedralTile", mode: "add")}'] button", text: "Add 1 to Count"
+      assert_select "form[action='#{activate_tile_game_path(@game, tile: "CathedralTile", mode: "build")}'] button:not([disabled])", text: "Build (2 left)"
       assert_select "button", text: "Cancel"
     end
   end
@@ -28,7 +28,7 @@ class CathedralUiTest < ActionDispatch::IntegrationTest
 
     get game_url(@game)
 
-    assert_select "form[action='#{activate_cathedral_game_path(@game, mode: "build")}'] button[disabled]", text: "Build (0 left)"
+    assert_select "form[action='#{activate_tile_game_path(@game, tile: "CathedralTile", mode: "build")}'] button[disabled]", text: "Build (0 left)"
   end
 
   test "the Cathedral count is shown beside the settlement count" do
@@ -55,14 +55,14 @@ class CathedralUiTest < ActionDispatch::IntegrationTest
   end
 
   test "POST activate_cathedral add adds 1 and ends the tile's use" do
-    post activate_cathedral_game_url(@game, mode: "add")
+    post activate_tile_game_url(@game, tile: "CathedralTile", mode: "add")
 
     assert_equal 3, @chris.reload.cathedral_count
     assert @chris.tiles.first["used"]
   end
 
   test "POST activate_cathedral build enters the build phase" do
-    post activate_cathedral_game_url(@game, mode: "build")
+    post activate_tile_game_url(@game, tile: "CathedralTile", mode: "build")
 
     assert_equal "cathedral", @game.reload.current_action["type"]
     assert_equal 2, @game.current_action["remaining"]
@@ -72,7 +72,7 @@ class CathedralUiTest < ActionDispatch::IntegrationTest
     delete session_url
     post session_url, params: { email_address: "paula@example.com", password: "password" }
 
-    post activate_cathedral_game_url(@game, mode: "add")
+    post activate_tile_game_url(@game, tile: "CathedralTile", mode: "add")
 
     assert_equal 2, @chris.reload.cathedral_count
   end
