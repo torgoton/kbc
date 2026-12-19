@@ -18,6 +18,11 @@ module ActiveSupport
 
     parallelize_teardown do |worker|
       SimpleCov.result
+      # Stop ActionCable's worker threads before exit: a live one can deadlock
+      # Ruby's thread teardown and leave the worker (and the run) hung.
+      executor = ActionCable.server.worker_pool.executor
+      ActionCable.server.restart
+      executor.wait_for_termination(5)
     end
 
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
