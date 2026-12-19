@@ -571,7 +571,21 @@ class Game < ApplicationRecord
     association(:current_player).target = game_players.find { |gp| gp.id == current_player_id }
   end
 
+  # What the board partial draws: pieces, the mayor markers, and the active tile (its meeple popups
+  # are drawn for the current player). The decree is set at the start only.
+  # Anything the partial starts to read must be added here (see BoardBroadcastTest).
+  def board_render_key
+    [ BoardState.dump(board_contents), current_action["klass"], current_player&.order,
+      game_players.map { |gp| gp.supply["mayors"] } ]
+  end
+
+  # Set by an action that left what the board shows as it was; the next broadcast then leaves the
+  # board alone. Every other broadcast renders it.
+  attr_accessor :board_unchanged
+
   def broadcast_game_update
+    skip_board = board_unchanged
+    self.board_unchanged = false
     @board = nil # reset the board so we can re-construct it from the game state
     game_players.reload
     ActiveRecord::Associations::Preloader.new(records: game_players.to_a, associations: :player).call
@@ -601,7 +615,7 @@ class Game < ApplicationRecord
       target: "board",
       partial: "games/board",
       locals: { game: self }
-    )
+    ) unless skip_board
     # - Island pull-tab (the decree is drawn when the game starts)
     broadcast_update_to(
       "game_#{id}",

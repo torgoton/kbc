@@ -938,6 +938,7 @@ class TurnEngine
         raise ActiveRecord::Rollback if result.is_a?(String)
         @game.game_players.each { |gp| gp.save! if gp.changed? }
         @game.save!
+        @game.board_unchanged = @board_key_before == @game.board_render_key
       end
       result
     ensure
@@ -953,6 +954,7 @@ class TurnEngine
   # distinct instances; downstream paths re-read the collection).
   def capture_undo_snapshot
     @snapshot_before = @game.capture_snapshot
+    @board_key_before = @game.board_render_key
     @game.game_players.reset
     @game.link_current_player!
   end
