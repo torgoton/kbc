@@ -105,8 +105,7 @@ class GamesController < ApplicationController
     # MVP: 2 players every game, so just start it now
     @game.start
     @game.broadcast_dashboard_update
-    @game.broadcast_game_update
-    @game.broadcast_redirect(@game.opener)
+    @game.broadcast_redirect(@game.opener) # nobody has the game page open yet, so no game broadcast
     redirect_to game_path(@game)
   rescue ActiveRecord::RecordNotFound # canceled or declined while we waited for the lock
     table_gone

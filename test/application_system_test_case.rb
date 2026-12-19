@@ -35,6 +35,10 @@ end
 Capybara::Selenium::Driver::ChromeDriver.prepend(SkipWildcardStorageClear)
 
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
+  # Each worker runs its own Puma and Chrome: one per core overloads the machine and steps miss
+  # Capybara's waits. PARALLEL_WORKERS still overrides.
+  parallelize(workers: 4)
+
   # The game page is heavy (a full SVG board) and much of it re-renders via
   # Turbo broadcasts; late in the single-process suite the browser gets slow, so
   # give finders/matchers more room to retry (also widens the window the
