@@ -1092,12 +1092,6 @@ class TurnPhase::MeepleMovementPhase < TurnPhase
         ),
         source_cleared: false
       )
-    when TurnPhase::Events::DestinationChosen
-      TurnPhase::TransitionResult.new(
-        next_phase: facts.next_phase,
-        action_completed: true,
-        source_cleared: true
-      )
     else
       super
     end

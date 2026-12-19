@@ -244,4 +244,12 @@ class ProfilesControllerTest < ActionDispatch::IntegrationTest
     get profile_url
     assert_select "form[action=?]", test_notification_profile_path
   end
+
+  test "send test with email only enqueues the email and no push" do
+    save_notifications(email: [ "chat" ])
+    assert_enqueued_emails(1) do
+      assert_no_enqueued_jobs(only: PushNotificationJob) { post test_notification_profile_url, as: :turbo_stream }
+    end
+    assert_match "✓ Test sent", response.body
+  end
 end
