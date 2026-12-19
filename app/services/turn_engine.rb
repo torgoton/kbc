@@ -185,6 +185,22 @@ class TurnEngine
     @reaction_done = true
   end
 
+  # The one way to use a held :special tile (CONTEXT.md: Activation). The tile is one the current
+  # player holds; copy, mode and via pick a choice it offers (Tile#activation_choices). Each
+  # activate_* below checks that the choice is open.
+  def activate_tile(tile_klass, copy = nil, mode = nil, via = nil)
+    return "Not available" unless (@game.current_player.tiles || []).any? { |t| t["klass"] == tile_klass }
+    tile = Tiles::Tile.for_klass(tile_klass)&.new(0)
+    return "Not available" unless tile&.activation == :special
+    if tile.outpost_tile? then activate_outpost
+    elsif tile.fort_tile? then activate_fort_tile
+    elsif tile.cathedral_tile? then activate_cathedral(mode)
+    elsif tile.bazaar_tile? then activate_bazaar(copy, mode)
+    elsif tile.spy_network_tile? then activate_spy(copy, mode, via)
+    else "Not available"
+    end
+  end
+
   def activate_outpost
     game_player = @game.current_player
     return "No outpost tile" unless game_player.find_unused_tile("OutpostTile")
@@ -399,7 +415,7 @@ class TurnEngine
     payload = { "klass" => klass_name }
     tile_klass = Tiles::Tile.for_klass(klass_name)
     tile_obj = tile_klass&.new(0)
-    selected_phase = build_selected_phase(type, klass_name, tile_obj, payload)
+    selected_phase = build_selected_phase(type, tile_obj, payload)
     return selected_phase if selected_phase.is_a?(String)
     record_move(
       action: "select_action",
@@ -418,66 +434,11 @@ class TurnEngine
 
   # The phase a tile's action runs in, or an error string. Shared by selecting a tile and by
   # Bazaar copying one.
-  def build_selected_phase(type, klass_name, tile_obj, payload)
-    if tile_obj&.builds_settlement? || tile_obj&.places_wall?
-      TurnPhase::TileBuildPhase.new(
-        action_type: type,
-        klass_name: klass_name,
-        chosen_terrain: @game.turn_phase.chosen_terrain,
-        remaining: (tile_obj.build_quota if tile_obj.repeats_build?),
-        walls_placed: (0 if tile_obj.places_wall?)
-      )
-    elsif tile_obj&.moves_settlement? && !tile_obj.resettles?
-      TurnPhase::SettlementMovePhase.new(
-        action_type: type,
-        klass_name: klass_name,
-        chosen_terrain: @game.turn_phase.chosen_terrain
-      )
-    elsif tile_obj&.resettles?
-      TurnPhase::ResettlementPhase.new(
-        budget: 4,
-        moves: 0
-      )
-    elsif tile_obj&.places_meeple? && %w[ship wagon].include?(tile_obj.meeple_kind)
-      TurnPhase::MeepleMovementPhase.new(
-        action_type: type,
-        klass_name: klass_name,
-        budget: 3,
-        moves: 0
-      )
-    elsif tile_obj&.places_meeple? && tile_obj.meeple_kind == "warrior"
-      TurnPhase::MeepleActionPhase.new(
-        action_type: type,
-        klass_name: klass_name
-      )
-    elsif tile_obj&.places_city_hall?
-      TurnPhase::CityHallPhase.new(
-        action_type: type,
-        klass_name: klass_name
-      )
-    elsif tile_obj&.sets_aside_settlement?
-      TurnPhase::SetAsidePhase.new(action_type: type, klass_name: klass_name)
-    elsif tile_obj&.places_scouts?
-      TurnPhase::ScoutPhase.new(
-        remaining: Tiles::Location::ScoutCabinTile::SCOUTS - @game.board_contents.scouts_for(@game.current_player.order).size,
-        chosen_terrain: @game.turn_phase.chosen_terrain
-      )
-    elsif tile_obj&.sword_tile?
-      opponents = @game.game_players
-        .reject { |gp| gp == @game.current_player }
-        .select { |gp| @game.board_contents.settlements_for(gp.order).any? }
-        .map(&:order)
-        .sort
-      return "No opponents with settlements" if opponents.empty?
-      payload["pending_orders"] = opponents
-      TurnPhase::TargetedRemovalPhase.new(
-        action_type: type,
-        klass_name: klass_name,
-        pending_orders: opponents
-      )
-    else
-      raise ArgumentError, "no TurnPhase for action type #{type.inspect}"
-    end
+  def build_selected_phase(type, tile_obj, payload)
+    raise ArgumentError, "no TurnPhase for action type #{type.inspect}" unless tile_obj&.activation == :phase
+    phase = tile_obj.selected_phase(game: @game, type:)
+    payload["pending_orders"] = phase.pending_orders if phase.is_a?(TurnPhase::TargetedRemovalPhase)
+    phase
   end
 
   def end_tile_action
@@ -1534,7 +1495,7 @@ class TurnEngine
       begin_fort(game_player)
     else
       type = klass_name.delete_suffix("Tile").downcase
-      phase = build_selected_phase(type, klass_name, tile_obj, {})
+      phase = build_selected_phase(type, tile_obj, {})
       phase_result = @game.turn_phase.transition(
         TurnPhase::Events::TileActionSelected.new,
         TurnPhase::Facts::TileActionSelection.new(selected_phase: phase)
@@ -1563,7 +1524,7 @@ class TurnEngine
   # Every player action runs in the action frame (see #action).
   module Framed
     %i[click remove_meeple select_meeple select_action end_tile_action end_turn undo_last_move undo_max
-       activate_outpost activate_fort_tile activate_cathedral activate_bazaar activate_spy
+       activate_tile activate_outpost activate_fort_tile activate_cathedral activate_bazaar activate_spy
        skip_canoe confirm_canoe silo_choice choose_temple_piece].each do |name|
       define_method(name) { |*args, **kw| action { super(*args, **kw) } }
     end

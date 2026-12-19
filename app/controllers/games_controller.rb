@@ -2,8 +2,8 @@ class GamesController < ApplicationController
   TABLE_GONE = "That table is no longer available".freeze
 
   GAME_ACTIONS = %i[
-    action select_action end_turn undo_move undo_max_moves end_tile_action activate_outpost
-    remove_meeple select_meeple activate_fort activate_cathedral activate_bazaar activate_spy silo_choice choose_temple_piece skip_canoe confirm_canoe
+    action select_action end_turn undo_move undo_max_moves end_tile_action activate_tile
+    remove_meeple select_meeple silo_choice choose_temple_piece skip_canoe confirm_canoe
   ].freeze
 
   before_action :require_game_playing, only: GAME_ACTIONS
@@ -175,10 +175,12 @@ class GamesController < ApplicationController
     end
   end
 
-  def activate_outpost
-    TurnEngine.new(@game).activate_outpost
+  # Uses a held tile that has its own button: Outpost, Fort, Cathedral, Bazaar or Spy Network.
+  # tile is the tile's klass; copy, mode and via pick one of the choices it offers.
+  def activate_tile
+    TurnEngine.new(@game).activate_tile(params[:tile], params[:copy].presence, params[:mode].presence, params[:via].presence)
     respond_to do |format|
-      format.html { redirect_to @game }
+      format.html { head :no_content }
       format.turbo_stream { head :no_content }
     end
   end
@@ -193,38 +195,6 @@ class GamesController < ApplicationController
 
   def skip_canoe
     TurnEngine.new(@game).skip_canoe
-    respond_to do |format|
-      format.html { head :no_content }
-      format.turbo_stream { head :no_content }
-    end
-  end
-
-  def activate_fort
-    TurnEngine.new(@game).activate_fort_tile
-    respond_to do |format|
-      format.html { head :no_content }
-      format.turbo_stream { head :no_content }
-    end
-  end
-
-  def activate_cathedral
-    TurnEngine.new(@game).activate_cathedral(params[:mode])
-    respond_to do |format|
-      format.html { head :no_content }
-      format.turbo_stream { head :no_content }
-    end
-  end
-
-  def activate_bazaar
-    TurnEngine.new(@game).activate_bazaar(params[:klass], params[:mode].presence)
-    respond_to do |format|
-      format.html { head :no_content }
-      format.turbo_stream { head :no_content }
-    end
-  end
-
-  def activate_spy
-    TurnEngine.new(@game).activate_spy(params[:klass], params[:mode].presence, params[:via].presence)
     respond_to do |format|
       format.html { head :no_content }
       format.turbo_stream { head :no_content }

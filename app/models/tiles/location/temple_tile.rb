@@ -10,7 +10,8 @@ module Tiles
         "<hr>When you collect a 2nd Temple tile, you will get a Temple Bonus tile." \
         "<br>Temple Bonus: On every turn, the first build of your mandatory need not be adjacent.".freeze
 
-      def sets_aside_settlement? = true
+      def phase_class = TurnPhase::SetAsidePhase
+      def phase_args(game:, type:) = { action_type: type, klass_name: }
       def bonus_tile_klass = "TempleBonusTile"
 
       def action_message(player_handle:, terrain_names:, hand: nil)

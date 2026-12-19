@@ -6,6 +6,7 @@ module Tiles
         "Choose one card to play each turn. " \
         "Both cards are discarded.".freeze
 
+      def activation = :passive
       def activatable?(**) = false
       def crossroads_tile? = true
       def passive_effect? = true

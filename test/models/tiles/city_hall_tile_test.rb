@@ -21,10 +21,6 @@ class Tiles::CityHallTileTest < ActiveSupport::TestCase
 
   def tile = Tiles::Location::CityHallTile.new(2)
 
-  test "places_city_hall? returns true" do
-    assert tile.places_city_hall?
-  end
-
   test "on_pickup grants 1 city_hall piece to game_player supply" do
     gp = game_players(:chris)
     tile.on_pickup(game_player: gp)

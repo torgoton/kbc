@@ -87,22 +87,45 @@ module Tiles
       false
     end
 
-    # Temple: take one of your settlements off the board to build next turn.
-    # Canoe: a reaction to a location being emptied.
-    def canoe_tile?
-      false
+    # --- Activation: how a held tile starts its Sub-phase (CONTEXT.md) ---------------------------
+    # The Sub-phase this tile starts, or nil. By default a tile builds or moves a settlement; one
+    # with a Sub-phase of its own overrides this and phase_args.
+    def phase_class
+      if builds_settlement? || places_wall?
+        TurnPhase::TileBuildPhase
+      elsif moves_settlement?
+        TurnPhase::SettlementMovePhase
+      end
     end
 
-    def sets_aside_settlement?
-      false
+    # :phase   started by select_action, running phase_class;
+    # :special started by its own button and route (activate_*) or as a reaction;
+    # :passive has no action of its own.
+    # A tile with no Sub-phase must say which of the other two it is.
+    def activation
+      phase_class ? :phase : raise(NotImplementedError, "#{self.class.name} must declare its activation")
     end
 
-    def places_meeple?
-      false
+    # What a :special tile offers when clicked: one button each, {label:, copy:, mode:, via:, disabled:}
+    # (see TurnEngine#activate_tile). Empty for a tile with a plain button (Outpost) or none.
+    def activation_choices(engine:, player:) = []
+
+    # A warning shown above the choices, or nil.
+    def activation_warning = nil
+
+    # The tile's Sub-phase for select_action, or why it can't be selected (a String).
+    def selected_phase(game:, type:)
+      args = phase_args(game:, type:)
+      args.is_a?(String) ? args : phase_class.new(**args)
     end
 
-    def places_city_hall?
-      false
+    # The key the tile goes by in a player's tiles and in a phase's "klass".
+    def klass_name = self.class.name.demodulize
+
+    def phase_args(game:, type:)
+      args = { action_type: type, klass_name:, chosen_terrain: game.turn_phase.chosen_terrain }
+      return args unless phase_class == TurnPhase::TileBuildPhase
+      args.merge(remaining: (build_quota if repeats_build?), walls_placed: (0 if places_wall?))
     end
 
     def meeple_kind = nil
@@ -112,10 +135,6 @@ module Tiles
     end
 
     def outpost_tile?
-      false
-    end
-
-    def sword_tile?
       false
     end
 
@@ -142,11 +161,6 @@ module Tiles
       false
     end
 
-    # Scout Cabin: places Scout tokens instead of settlements.
-    def places_scouts?
-      false
-    end
-
     # A tile whose action can be canceled before it does anything, and once begun is ended
     # with End action as a move of its own (Cathedral, Scout Cabin).
     def cancellable_action?
@@ -155,12 +169,6 @@ module Tiles
 
     # Cathedral: spends the holder's Cathedral count, one per settlement built.
     def cathedral_tile?
-      false
-    end
-
-    # Settlement movement with a per-turn budget (ResettlementTile), as opposed
-    # to the single-step movers handled by SettlementMovePhase.
-    def resettles?
       false
     end
 

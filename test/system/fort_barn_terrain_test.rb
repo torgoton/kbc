@@ -58,7 +58,7 @@ class FortBarnTerrainSystemTest < ApplicationSystemTestCase
       assert_equal Game::MANDATORY_COUNT - i - 1, @game.reload.mandatory_count
     end
 
-    submit "form[action='#{activate_fort_game_path(@game)}']"
+    submit "form[action='#{activate_tile_game_path(@game, tile: "FortTile")}']"
     assert_selector "#current-action[data-type='fort']", visible: false
     click_hex(*fort_hex)
     assert_selector "#current-action[data-type='mandatory']", visible: false

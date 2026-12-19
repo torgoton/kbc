@@ -10,6 +10,7 @@ module Tiles
 
       # Mandatory placement is handled by clicking the board directly,
       # not by selecting this tile as an action.
+      def activation = :passive
       def activatable?(player_order:, board_contents:, hand: nil, supply: Hash.new(0)) = false
     end
   end

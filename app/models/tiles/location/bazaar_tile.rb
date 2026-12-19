@@ -4,6 +4,11 @@ module Tiles
       CREATOR = "Claude".freeze
       DESCRIPTION = "Copy the action of another of your location tiles.".freeze
 
+      def activation = :special
+
+      def activation_choices(engine:, player:)
+        engine.bazaar_entries(player).map { |entry| { label: entry[:label], copy: entry[:klass], mode: entry[:mode] } }
+      end
       def bazaar_tile? = true
       def bazaar_copyable? = false
 

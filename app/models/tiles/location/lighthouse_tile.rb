@@ -5,8 +5,9 @@ module Tiles
       ACTION_MESSAGE = "%{player} must place, move, or remove their ship".freeze
       DESCRIPTION = "Place adjacent to one of your settlements, move (up to 3 hexes), or remove your ship.".freeze
 
-      def places_meeple? = true
       def meeple_kind    = "ship"
+      def phase_class = TurnPhase::MeepleMovementPhase
+      def phase_args(game:, type:) = { action_type: type, klass_name:, budget: 3, moves: 0 }
 
       def on_pickup(game_player:)
         game_player.add_ships!(1)

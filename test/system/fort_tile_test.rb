@@ -24,8 +24,8 @@ class FortTileSystemTest < ApplicationSystemTestCase
 
     visit game_path(@game)
 
-    assert_selector "form[action='#{activate_fort_game_path(@game)}']", visible: false
-    page.execute_script("document.querySelector(\"form[action='#{activate_fort_game_path(@game)}']\").requestSubmit()")
+    assert_selector "form[action='#{activate_tile_game_path(@game, tile: "FortTile")}']", visible: false
+    page.execute_script("document.querySelector(\"form[action='#{activate_tile_game_path(@game, tile: "FortTile")}']\").requestSubmit()")
 
     assert_selector "#current-action[data-type='fort']", visible: false
     assert_text "Chris drew a Desert card"
