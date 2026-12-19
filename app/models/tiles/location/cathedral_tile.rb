@@ -6,6 +6,7 @@ module Tiles
                     "Add 1 to the count, or build any number of settlements on your played terrain, " \
                     "adjacent if possible, using up 1 from the count for each.".freeze
 
+      def activation = :special
       def builds_settlement? = true
       def uses_played_terrain? = true
       def repeats_build? = true

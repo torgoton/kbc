@@ -7,6 +7,8 @@ module Tiles
 
       def places_meeple? = true
       def meeple_kind    = "warrior"
+      def phase_class = TurnPhase::MeepleActionPhase
+      def phase_args(game:, type:) = { action_type: type, klass_name: }
 
       def on_pickup(game_player:)
         game_player.add_warriors!(2)

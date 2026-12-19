@@ -38,31 +38,9 @@ class TurnPhase
     tile_class = Tiles::Tile.for_klass(klass_name)
     tile = tile_class&.new(0)
 
-    if tile&.fort_tile?
-      FortPhase.from_hash(hash)
-    elsif tile&.resettles?
-      ResettlementPhase.from_hash(hash)
-    elsif tile&.canoe_tile?
-      CanoePhase.from_hash(hash)
-    elsif tile && (tile.builds_settlement? || tile.places_wall?)
-      TileBuildPhase.from_hash(hash)
-    elsif tile&.sword_tile?
-      TargetedRemovalPhase.from_hash(hash)
-    elsif tile&.sets_aside_settlement?
-      SetAsidePhase.from_hash(hash)
-    elsif tile&.places_scouts?
-      ScoutPhase.from_hash(hash)
-    elsif tile && tile.places_meeple? && tile.meeple_kind == "warrior"
-      MeepleActionPhase.from_hash(hash)
-    elsif tile&.places_city_hall?
-      CityHallPhase.from_hash(hash)
-    elsif tile && tile.places_meeple? && %w[ship wagon].include?(tile.meeple_kind)
-      MeepleMovementPhase.from_hash(hash)
-    elsif tile && tile.moves_settlement?
-      SettlementMovePhase.from_hash(hash)
-    else
-      raise ArgumentError, "no TurnPhase for #{hash.inspect}"
-    end
+    phase_class = tile&.phase_class
+    raise ArgumentError, "no TurnPhase for #{hash.inspect}" unless phase_class
+    phase_class.from_hash(hash)
   end
 
   def type

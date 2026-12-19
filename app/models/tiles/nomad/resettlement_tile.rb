@@ -4,6 +4,9 @@ module Tiles
       CREATOR = "Icon by Icon from us".freeze
       DESCRIPTION = "Move settlements using a shared budget of 4 steps.".freeze
 
+      def phase_class = TurnPhase::ResettlementPhase
+      def phase_args(game:, type:) = { budget: 4, moves: 0 }
+
       def moves_settlement? = true
       def resettles? = true
 

@@ -5,6 +5,8 @@ module Tiles
       DESCRIPTION = "Place your City Hall on 7 connected hexes, adjacent to at least one of your settlements. Usable only once.".freeze
 
       def places_city_hall? = true
+      def phase_class = TurnPhase::CityHallPhase
+      def phase_args(game:, type:) = { action_type: type, klass_name: }
 
       def on_pickup(game_player:)
         game_player.add_city_halls!(1)

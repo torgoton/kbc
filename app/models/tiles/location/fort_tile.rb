@@ -6,6 +6,8 @@ module Tiles
 
       def builds_settlement? = true
       def fort_tile? = true
+      def phase_class = TurnPhase::FortPhase
+      def activation = :special
 
       def activatable?(player_order:, board_contents:, hand: nil, supply: Hash.new(0))
         true

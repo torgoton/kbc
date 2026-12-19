@@ -10,6 +10,8 @@ module Tiles
 
       def builds_settlement? = true
       def canoe_tile? = true
+      def phase_class = TurnPhase::CanoePhase
+      def activation = :special
       def bazaar_copyable? = false
       def bonus_tile_klass = "CanoeBonusTile"
 

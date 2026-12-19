@@ -4,6 +4,7 @@ module Tiles
       CREATOR = "Claude".freeze
       DESCRIPTION = Game::DECREES["spy_network"][:description]
 
+      def activation = :special
       def spy_network_tile? = true
 
       # Selectable when the opponent to the right holds a location tile to use

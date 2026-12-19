@@ -9,6 +9,8 @@ module Tiles
 
       def places_meeple? = true
       def meeple_kind    = "wagon"
+      def phase_class = TurnPhase::MeepleMovementPhase
+      def phase_args(game:, type:) = { action_type: type, klass_name:, budget: 3, moves: 0 }
 
       def on_pickup(game_player:)
         game_player.add_wagons!(1)

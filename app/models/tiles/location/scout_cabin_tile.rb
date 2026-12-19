@@ -9,6 +9,12 @@ module Tiles
                     "Scouts count as your settlements for adjacency only, and are removed at the end of your turn.".freeze
 
       def places_scouts? = true
+      def phase_class = TurnPhase::ScoutPhase
+
+      def phase_args(game:, type:)
+        { remaining: SCOUTS - game.board_contents.scouts_for(game.current_player.order).size,
+          chosen_terrain: game.turn_phase.chosen_terrain }
+      end
       def cancellable_action? = true
 
       # No fallback: a Scout must touch one of your pieces (settlements or Scouts).
