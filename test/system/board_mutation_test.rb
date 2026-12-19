@@ -21,6 +21,9 @@ class BoardMutationSystemTest < ApplicationSystemTestCase
     JS
   end
 
+  # After a click, waits for the re-render: the hex stops being highlighted once the server has applied it.
+  def assert_settled(row, col) = assert_no_selector("#map-cell-#{row}-#{col}.selectable")
+
   # Submits the first matching form (two copies of a tile give two).
   def submit(selector)
     assert_selector(selector, visible: false, minimum: 1)
@@ -74,6 +77,7 @@ class BoardMutationSystemTest < ApplicationSystemTestCase
     click_hex(1, 5)
     assert_text "placed their City Hall at [1, 5]"
     assert_text "claims Mayor of row 1"
+    assert_settled(1, 5)
     assert cluster.all? { |hex| board.city_hall_at?(*hex) }
     assert_equal 0, player(0).city_halls_remaining
   end
@@ -113,13 +117,16 @@ class BoardMutationSystemTest < ApplicationSystemTestCase
     first = buildable_cells.first
     click_hex(*first)
     assert_text "moved their wagon to [#{first[0]}, #{first[1]}]"
+    assert_settled(*first)
     second = (buildable_cells - [ start ]).first
     click_hex(*second)
     assert_text "moved their wagon to [#{second[0]}, #{second[1]}]"
+    assert_settled(*second)
     assert_equal "wagon", board.meeple_at(*second)
 
     undo
     assert_no_text "moved their wagon to [#{second[0]}, #{second[1]}]"
+    assert_selector "#map-cell-#{second[0]}-#{second[1]}.selectable"
     assert_equal "wagon", board.meeple_at(*first)
     assert_nil board.player_at(*second)
   end
@@ -190,6 +197,7 @@ class BoardMutationSystemTest < ApplicationSystemTestCase
       spot = buildable_cells.first
       click_hex(*spot)
       assert_text(/built a settlement on \w+ at \[#{spot[0]}, #{spot[1]}\]/)
+      assert_settled(*spot)
       assert_equal 0, board.player_at(*spot), "Silo build #{i + 1}"
       spot
     end
@@ -212,8 +220,10 @@ class BoardMutationSystemTest < ApplicationSystemTestCase
 
     click_hex(1, 1)
     assert_text "removed a settlement from [1, 1] (Volcano)"
+    assert_settled(1, 1)
     click_hex(1, 2)
     assert_text "removed a settlement from [1, 2] (Volcano)"
+    assert_settled(1, 2)
     assert_nil board.player_at(1, 1)
     assert_nil board.player_at(1, 2)
     assert_equal 0, board.player_at(1, 3)
