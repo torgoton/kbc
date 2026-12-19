@@ -476,17 +476,6 @@ class TurnPhase::TileBuildPhase < TurnPhase
     )
   end
 
-  def decrement_remaining
-    self.class.new(
-      action_type: action_type,
-      klass_name: klass_name,
-      chosen_terrain: chosen_terrain,
-      remaining: remaining && remaining - 1,
-      walls_placed: walls_placed,
-      outpost_active: outpost_active?
-    )
-  end
-
   def increment_walls_placed
     self.class.new(
       action_type: action_type,

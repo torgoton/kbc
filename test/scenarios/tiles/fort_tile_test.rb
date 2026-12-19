@@ -48,6 +48,15 @@ class FortTileTest < ActiveSupport::TestCase
     assert_equal [ DRAWN_TERRAIN ], scenario.game.discard
   end
 
+  test "the turn-state line names the drawn terrain" do
+    scenario = GameScenario.new
+    scenario.give_tile(0, "FortTile", from: [ 0, 0 ])
+
+    scenario.activate_fort_tile
+
+    assert_match(/Timber/, scenario.turn_state)
+  end
+
   test "rejects a build on a different terrain than the drawn card" do
     scenario = GameScenario.new
     scenario.give_tile(0, "FortTile", from: [ 0, 0 ])

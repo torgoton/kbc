@@ -29,6 +29,23 @@ class BarracksTileTest < ActiveSupport::TestCase
     assert_not_includes scenario.usable_tiles(0), "BarracksTile"
   end
 
+  test "own wagons, ships and warriors cannot be clicked as warrior destinations, nor selected as movers" do
+    scenario = GameScenario.new
+    scenario.place_settlement(0, at: SETTLEMENT)
+    own_wagon, own_ship, own_warrior = [ [ 5, 5 ], [ 5, 6 ], [ 5, 7 ] ]
+    scenario.place_wagon(0, at: own_wagon)
+    scenario.place_ship(0, at: own_ship)
+    scenario.place_warrior(0, at: own_warrior)
+    scenario.give_warriors(0, 1)
+    scenario.give_tile(0, "BarracksTile", from: [ 0, 0 ])
+    scenario.activate_tile(:barracks)
+
+    [ own_wagon, own_ship, own_warrior ].each do |hex|
+      assert_raises(GameScenario::IllegalMove, hex.inspect) { scenario.move_meeple_step(to: hex) }
+    end
+    assert_raises(GameScenario::IllegalMove) { scenario.select_meeple(at: own_warrior) }
+  end
+
   test "is not activatable with no settlement to place a warrior next to" do
     scenario = GameScenario.new
     scenario.give_warriors(0, 1)
