@@ -37,6 +37,21 @@ class CityHallTileTest < ActiveSupport::TestCase
     assert_includes destinations, CENTER
   end
 
+  test "city_hall_clusters maps each legal center to its cluster, and is empty outside the phase" do
+    scenario = GameScenario.new
+    scenario.place_settlement(0, at: OTHER_SETTLEMENT)
+    scenario.give_tile(0, "CityHallTile", from: [ 0, 0 ])
+    scenario.give_city_halls(0, 1)
+
+    assert_empty TurnEngine.new(scenario.game).city_hall_clusters
+
+    scenario.activate_tile(:cityhall)
+    clusters = TurnEngine.new(scenario.game).city_hall_clusters
+
+    assert_equal CLUSTER.sort, clusters["1,5"].sort
+    assert_equal scenario.buildable_cells.map { |r, c| "#{r},#{c}" }.sort, clusters.keys.sort
+  end
+
   test "placing the City Hall marks all 7 cluster hexes and consumes supply and the tile" do
     scenario = GameScenario.new
     scenario.place_settlement(0, at: OTHER_SETTLEMENT)
