@@ -33,4 +33,30 @@ class AdminUsersTest < ActionDispatch::IntegrationTest
 
     assert_response :forbidden
   end
+
+  test "an admin approves a player, by turbo stream or plain html" do
+    sign_in_as users(:chris)
+    paula = users(:paula)
+    paula.update!(approved: false)
+
+    patch admin_user_url(paula), params: { user: { approved: "1" } }, as: :turbo_stream
+    assert_response :success
+    assert paula.reload.approved?
+
+    paula.update!(approved: false)
+    patch admin_user_url(paula), params: { user: { approved: "1" } }
+    assert_redirected_to admin_path
+    assert paula.reload.approved?
+  end
+
+  test "a non-admin cannot approve a player" do
+    sign_in_as users(:paula)
+    jules = users(:jules)
+    jules.update!(approved: false)
+
+    patch admin_user_url(jules), params: { user: { approved: "1" } }
+
+    assert_response :forbidden
+    assert_not jules.reload.approved?
+  end
 end
