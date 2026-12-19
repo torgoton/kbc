@@ -650,10 +650,8 @@ module TurnPhase::SettlementMoveOrchestration
 
   def select_source(coordinate, engine)
     game = engine.game
-    game.instantiate
     return "Not available" unless legal_targets(board_contents: game.board_contents, player: game.current_player, game: game)
       .include?([ coordinate.row, coordinate.col ])
-    engine.capture_undo_snapshot
     key = "[#{coordinate.row}, #{coordinate.col}]"
     engine.record_move(
       action: "select_settlement",
