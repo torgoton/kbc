@@ -23,9 +23,7 @@ module Tiles
       # With from_row/from_col: the single move step — adjacent empty suitable-terrain hexes.
       def valid_destinations(from_row: nil, from_col: nil, board_contents:, player_order:, hand: nil, supply: Hash.new(0))
         if from_row && from_col
-          board_contents.neighbors_where(from_row, from_col) do |nr, nc|
-            board_contents.available_for_building?(nr, nc) && SUITABLE_TERRAIN.include?(board_contents.terrain_at(nr, nc))
-          end
+          board_contents.buildable_neighbors(from_row, from_col, SUITABLE_TERRAIN)
         else
           wagons = board_contents.wagons_for(player_order)
           placement = supply["wagon"] > 0 ? placement_hexes(board_contents:, player_order:) : []
@@ -37,9 +35,7 @@ module Tiles
 
       def placement_hexes(board_contents:, player_order:)
         board_contents.adjacency_sources_for(player_order).flat_map do |r, c|
-          board_contents.neighbors_where(r, c) do |nr, nc|
-            board_contents.available_for_building?(nr, nc) && SUITABLE_TERRAIN.include?(board_contents.terrain_at(nr, nc))
-          end
+          board_contents.buildable_neighbors(r, c, SUITABLE_TERRAIN)
         end.uniq
       end
     end

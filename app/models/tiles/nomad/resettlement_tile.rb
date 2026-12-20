@@ -15,9 +15,7 @@ module Tiles
                              budget: 4)
         return [] if from_row.nil? || from_col.nil? || budget <= 0
 
-        board_contents.neighbors_where(from_row, from_col) do |nr, nc|
-          board_contents.available_for_building?(nr, nc) && BUILDABLE_TERRAIN.include?(board_contents.terrain_at(nr, nc))
-        end
+        board_contents.buildable_neighbors(from_row, from_col, BUILDABLE_TERRAIN)
       end
 
       def selectable_settlements(player_order:, board_contents:, hand: nil, budget: 4)

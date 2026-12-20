@@ -11,14 +11,12 @@ module Tiles
         other_settlements = board_contents.adjacency_sources_for(player_order).reject { |r, c| r == from_row && c == from_col }
 
         adjacent = other_settlements.flat_map do |r, c|
-          board_contents.neighbors_where(r, c) do |nr, nc|
-            board_contents.available_for_building?(nr, nc) && board_contents.terrain_at(nr, nc) == "W"
-          end
+          board_contents.buildable_neighbors(r, c, "W")
         end.uniq
 
         return adjacent unless adjacent.empty?
 
-        board_contents.cells.select { |r, c| board_contents.available_for_building?(r, c) && board_contents.terrain_at(r, c) == "W" }
+        board_contents.available_cells_of([ "W" ])
       end
     end
   end

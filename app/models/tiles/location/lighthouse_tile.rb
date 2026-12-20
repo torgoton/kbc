@@ -21,9 +21,7 @@ module Tiles
       # With from_row/from_col: the single move step — adjacent empty water hexes.
       def valid_destinations(from_row: nil, from_col: nil, board_contents:, player_order:, hand: nil, supply: Hash.new(0))
         if from_row && from_col
-          board_contents.neighbors_where(from_row, from_col) do |nr, nc|
-            board_contents.available_for_building?(nr, nc) && board_contents.terrain_at(nr, nc) == "W"
-          end
+          board_contents.buildable_neighbors(from_row, from_col, "W")
         else
           ships = board_contents.ships_for(player_order)
           placement = supply["ship"] > 0 ? placement_hexes(board_contents:, player_order:) : []
@@ -35,9 +33,7 @@ module Tiles
 
       def placement_hexes(board_contents:, player_order:)
         board_contents.adjacency_sources_for(player_order).flat_map do |r, c|
-          board_contents.neighbors_where(r, c) do |nr, nc|
-            board_contents.available_for_building?(nr, nc) && board_contents.terrain_at(nr, nc) == "W"
-          end
+          board_contents.buildable_neighbors(r, c, "W")
         end.uniq
       end
     end

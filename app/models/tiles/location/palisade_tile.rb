@@ -11,9 +11,7 @@ module Tiles
         return [] if from_row.nil? || from_col.nil?
         area = area_around(board_contents, board_contents.player_at(from_row, from_col), [ from_row, from_col ])
         (area - [ [ from_row, from_col ] ]).flat_map do |r, c|
-          board_contents.neighbors_where(r, c) do |nr, nc|
-            board_contents.available_for_building?(nr, nc) && BUILDABLE_TERRAIN.include?(board_contents.terrain_at(nr, nc))
-          end
+          board_contents.buildable_neighbors(r, c, BUILDABLE_TERRAIN)
         end.uniq
       end
 

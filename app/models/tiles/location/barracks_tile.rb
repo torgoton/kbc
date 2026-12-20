@@ -27,9 +27,7 @@ module Tiles
 
       def placement_hexes(board_contents:, player_order:)
         board_contents.adjacency_sources_for(player_order).flat_map do |r, c|
-          board_contents.neighbors_where(r, c) do |nr, nc|
-            board_contents.available_for_building?(nr, nc) && BUILDABLE_TERRAIN.include?(board_contents.terrain_at(nr, nc))
-          end
+          board_contents.buildable_neighbors(r, c, BUILDABLE_TERRAIN)
         end.uniq
       end
     end

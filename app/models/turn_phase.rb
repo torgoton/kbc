@@ -1481,11 +1481,7 @@ class TurnPhase::SiloPhase < TurnPhase
 
   # Where a piece may go: empty hexes of suitable terrain next to any of your pieces.
   def cells_next_to(board_contents, sources, terrains)
-    sources.flat_map do |row, col|
-      board_contents.neighbors_where(row, col) do |r, c|
-        board_contents.available_for_building?(r, c) && terrains.include?(board_contents.terrain_at(r, c))
-      end
-    end.uniq
+    sources.flat_map { |row, col| board_contents.buildable_neighbors(row, col, terrains) }.uniq
   end
 
   # A moving piece never anchors itself; every kind of piece uses the settlement rule.

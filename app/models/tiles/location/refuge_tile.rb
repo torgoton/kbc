@@ -12,9 +12,7 @@ module Tiles
 
       def valid_destinations(from_row: nil, from_col: nil, board_contents:, player_order: nil, hand: nil, budget: nil)
         return [] if from_row.nil? || from_col.nil?
-        board_contents.neighbors(from_row, from_col).select do |r, c|
-          board_contents.available_for_building?(r, c) && BUILDABLE_TERRAIN.include?(board_contents.terrain_at(r, c))
-        end
+        board_contents.buildable_neighbors(from_row, from_col, BUILDABLE_TERRAIN)
       end
     end
   end

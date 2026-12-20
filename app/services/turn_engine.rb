@@ -104,7 +104,7 @@ class TurnEngine
     @game.instantiate
     # Without the piece itself, so a warrior doesn't block the hexes it could move to.
     contents = @game.board_contents.dup.tap { |c| c.remove(row, col) }
-    contents.neighbors_where(row, col) { |nr, nc| contents.terrain_at(nr, nc) == "M" && contents.available_for_building?(nr, nc) }
+    contents.buildable_neighbors(row, col, "M")
   end
 
   # Starts the choice if the click was such a build; true when it did.

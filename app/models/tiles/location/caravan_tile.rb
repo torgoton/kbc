@@ -15,8 +15,7 @@ module Tiles
             dr, dc = steps[r % 2]
             nr, nc = r + dr, c + dc
             break unless board_contents.in_bounds?(nr, nc, from: r) &&
-                         board_contents.available_for_building?(nr, nc) &&
-                         BUILDABLE_TERRAIN.include?(board_contents.terrain_at(nr, nc))
+                         board_contents.buildable_at?(nr, nc, BUILDABLE_TERRAIN)
             last = [ nr, nc ]
             r, c = nr, nc
           end
