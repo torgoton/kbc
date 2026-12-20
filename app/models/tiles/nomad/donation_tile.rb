@@ -24,15 +24,13 @@ module Tiles
         # Adjacency-first: find empty hexes of build_terrain adjacent to player's settlements
         # Note: Donation tiles can build on W and M (unlike normal builds)
         adjacent = settlements.flat_map do |r, c|
-          board_contents.neighbors_where(r, c) do |nr, nc|
-            board_contents.available_for_building?(nr, nc) && board_contents.terrain_at(nr, nc) == terrain
-          end
+          board_contents.buildable_neighbors(r, c, terrain)
         end.uniq
 
         return adjacent unless adjacent.empty?
 
         # Fallback: all empty hexes of that terrain anywhere on board
-        board_contents.cells.select { |r, c| board_contents.available_for_building?(r, c) && board_contents.terrain_at(r, c) == terrain }
+        board_contents.available_cells_of([ terrain ])
       end
 
       def activatable?(player_order:, board_contents:, hand: nil, supply: Hash.new(0))

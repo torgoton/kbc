@@ -21,8 +21,7 @@ module Tiles
             r += dr
             c += dc
             break nil unless board_contents.in_bounds?(r, c, from: prev)
-            break [ r, c ] if board_contents.available_for_building?(r, c) &&
-              BUILDABLE_TERRAIN.include?(board_contents.terrain_at(r, c))
+            break [ r, c ] if board_contents.buildable_at?(r, c, BUILDABLE_TERRAIN)
           end
         end
       end

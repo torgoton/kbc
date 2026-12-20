@@ -13,17 +13,16 @@ module Tiles
 
       def valid_destinations(from_row: nil, from_col: nil, board_contents:, player_order:, hand: nil)
         border = ->(r, c) { r == 0 || r == 19 || c == 0 || c == 19 }
-        buildable = ->(r, c) { BUILDABLE_TERRAIN.include?(board_contents.terrain_at(r, c)) }
 
         adjacent = board_contents.adjacency_sources_for(player_order).flat_map do |r, c|
           board_contents.neighbors_where(r, c) do |nr, nc|
-            border.(nr, nc) && board_contents.available_for_building?(nr, nc) && buildable.(nr, nc)
+            border.(nr, nc) && board_contents.buildable_at?(nr, nc, BUILDABLE_TERRAIN)
           end
         end.uniq
 
         return adjacent unless adjacent.empty?
 
-        board_contents.cells.select { |r, c| border.(r, c) && board_contents.available_for_building?(r, c) && buildable.(r, c) }
+        board_contents.cells.select { |r, c| border.(r, c) && board_contents.buildable_at?(r, c, BUILDABLE_TERRAIN) }
       end
     end
   end

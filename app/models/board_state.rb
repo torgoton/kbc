@@ -179,6 +179,16 @@ class BoardState
     cells.select { |row, col| available_for_building?(row, col) && terrains.include?(terrain_at(row, col)) }
   end
 
+  # Whether a settlement may be built on (row, col) now, on one of `terrains` (a terrain or a list).
+  def buildable_at?(row, col, terrains)
+    available_for_building?(row, col) && Array(terrains).include?(terrain_at(row, col))
+  end
+
+  # The neighbors of (row, col) a settlement may be built on, on one of `terrains`.
+  def buildable_neighbors(row, col, terrains)
+    neighbors_where(row, col) { |nr, nc| buildable_at?(nr, nc, terrains) }
+  end
+
   def move_settlement(from_row, from_col, to_row, to_col)
     cell = @cells.delete([ from_row, from_col ])
     @cells[[ to_row, to_col ]] = cell

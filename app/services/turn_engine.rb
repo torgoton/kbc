@@ -104,7 +104,7 @@ class TurnEngine
     @game.instantiate
     # Without the piece itself, so a warrior doesn't block the hexes it could move to.
     contents = @game.board_contents.dup.tap { |c| c.remove(row, col) }
-    contents.neighbors_where(row, col) { |nr, nc| contents.terrain_at(nr, nc) == "M" && contents.available_for_building?(nr, nc) }
+    contents.buildable_neighbors(row, col, "M")
   end
 
   # Starts the choice if the click was such a build; true when it did.
@@ -491,7 +491,7 @@ class TurnEngine
     return false if tile_obj.builds_settlement? && !@game.current_player.settlements_remaining?
     player = @game.current_player
     # Until a terrain is locked, a tile is usable if any terrain in hand (dual card, Crossroads pair) has a target.
-    terrains = (ct = effective_terrain(player)) ? [ ct ] : player.hand_terrains.presence || [ nil ]
+    terrains = @game.turn_phase.playable_terrains(player).presence || [ nil ]
     ctx = { player_order: player.order, board_contents: @game.board_contents, supply: player.supply_hash }
     terrains.any? { |terrain| tile_obj.activatable?(**ctx, hand: terrain) }
   end
@@ -593,7 +593,7 @@ class TurnEngine
         current_phase.fort_terrain
       else
         player = @game.current_player
-        (ct = effective_terrain(player)) ? [ ct ] : player.hand_terrains
+        current_phase.playable_terrains(player)
       end
       msg = tile_for_msg.action_message(
         player_handle: @game.current_player.player.handle,
@@ -607,7 +607,7 @@ class TurnEngine
       if @game.can_build_mandatory?(@game.current_player)
         player = @game.current_player
         names = Boards::Board::TERRAIN_NAMES
-        terrains = (ct = effective_terrain(player)) ? [ ct ] : player.hand_terrains
+        terrains = current_phase.playable_terrains(player)
         # Unchosen dual card: mandatory_count is the full count; Swamp builds one fewer.
         swamp, others = terrains.partition { |t| terrains.size > 1 && t == "B" }
         helpers = ActionController::Base.helpers
@@ -1501,11 +1501,6 @@ class TurnEngine
 
   def has_crossroads_tile?(game_player)
     (game_player.tiles || []).any? { |t| t["klass"] == "CrossroadsTile" }
-  end
-
-  def effective_terrain(player)
-    current_phase = @game.turn_phase
-    current_phase.chosen_terrain || (player.hand_terrains.size == 1 ? player.hand_terrains.first : nil)
   end
 
   # What every move of a piece already on the board triggers, at every step of a multi-hex move

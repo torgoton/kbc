@@ -100,11 +100,19 @@ class TurnPhase
     []
   end
 
-  # The terrain this phase's build is locked to: the chosen terrain if the hand
-  # was already committed, otherwise the sole hand card (a two-card hand stays
-  # unlocked → nil). Shared by the build and settlement-move phases.
+  # The terrains the player may build on now (the one rule everything asks): the terrain locked
+  # this turn, else their whole hand (an unplayed two-card hand, a Crossroads pair, Native Soil).
+  def playable_terrains(player)
+    chosen_terrain ? [ chosen_terrain ] : player.hand_terrains
+  end
+
+  # The single terrain to build on when there is one to name: the first playable terrain, for the
+  # tiles that ignore which of a two-card hand was played.
+  def default_terrain(player) = playable_terrains(player).first
+
+  # The terrain this phase's build is locked to, or nil while it is still open (a two-card hand).
   def effective_terrain(player)
-    chosen_terrain || (player.hand_terrains.size == 1 ? player.hand_terrains.first : nil)
+    playable_terrains(player).then { |terrains| terrains.first if terrains.size == 1 }
   end
 
   # Return a copy of this phase with the outpost power active. Non-build phases
@@ -170,12 +178,7 @@ end
 # it). The including phase supplies tile/from/budget/effective_terrain.
 module TurnPhase::SettlementMoveTargets
   def legal_targets(board_contents:, player:, game: nil)
-    terrains =
-      if tile.uses_played_terrain? && effective_terrain(player).nil?
-        player.hand_terrains
-      else
-        [ effective_terrain(player) || player.hand_terrains.first ]
-      end
+    terrains = tile.uses_played_terrain? ? playable_terrains(player) : [ default_terrain(player) ]
     step_budget = budget.to_i
 
     if from
@@ -226,7 +229,7 @@ class TurnPhase::MandatoryBuildPhase < TurnPhase
 
   def legal_targets(board_contents:, player:, game: nil)
     return [] unless game.can_build_mandatory?(player)
-    terrains = effective_terrain(player) ? [ effective_terrain(player) ] : player.hand_terrains
+    terrains = playable_terrains(player)
     # Outpost and the Temple Bonus tile (first mandatory settlement) waive adjacency.
     if outpost_active? || (player.bonus_tile_active?("TempleBonusTile") && game.mandatory_untouched?(player))
       board_contents.available_cells_of(terrains)
@@ -249,7 +252,7 @@ class TurnPhase::MandatoryBuildPhase < TurnPhase
 
     if outpost_active?
       return "Not available" unless engine.legal_targets.include?([ row, col ])
-      card_terrain ||= game_player.hand_terrains.find { |t| game.board_contents.terrain_at(row, col) == t }
+      card_terrain ||= playable_terrains(game_player).find { |t| game.board_contents.terrain_at(row, col) == t }
       engine.lock_terrain!(card_terrain, chosen_terrain_before) unless chosen_terrain_before
       piece = game_player.next_temple_piece(game.mandatory_count)
       engine.place_piece(:settlement, [ [ row, col ] ], by: game_player, card: card_terrain, piece: piece)
@@ -265,7 +268,7 @@ class TurnPhase::MandatoryBuildPhase < TurnPhase
     else
       return "Not available" unless engine.legal_targets.include?([ row, col ])
       if card_terrain.nil?
-        card_terrain = game_player.hand_terrains.find { |t| game.board_contents.terrain_at(row, col) == t }
+        card_terrain = playable_terrains(game_player).find { |t| game.board_contents.terrain_at(row, col) == t }
         engine.lock_terrain!(card_terrain, chosen_terrain_before)
       end
       piece = game_player.next_temple_piece(game.mandatory_count)
@@ -341,7 +344,7 @@ module TurnPhase::TileBuildOrchestration
     return "Not available" unless tile
     tile_obj = Tiles::Tile.from_hash("klass" => tile_klass)
     return "Not available" unless engine.legal_targets.include?([ row, col ])
-    if tile_obj.uses_played_terrain? && chosen_terrain.nil? && game_player.hand_terrains.size > 1
+    if tile_obj.uses_played_terrain? && playable_terrains(game_player).size > 1
       engine.lock_terrain!(game.board_contents.terrain_at(row, col), chosen_terrain)
     end
     engine.place_piece(:settlement, [ [ row, col ] ], by: game_player, tile_klass: tile_klass)
@@ -490,11 +493,10 @@ class TurnPhase::TileBuildPhase < TurnPhase
     return "Not available" unless engine.legal_targets.include?([ row, col ])
 
     current_phase = self
-    if chosen_terrain.nil? && game_player.hand_terrains.size > 1
+    if playable_terrains(game_player).size > 1
       engine.lock_terrain!(game.board_contents.terrain_at(row, col), chosen_terrain)
       current_phase = game.turn_phase
     end
-    wall_terrain = current_phase.effective_terrain(game_player)
 
     walls_placed_after = current_phase.walls_placed.to_i + 1
 
@@ -502,7 +504,7 @@ class TurnPhase::TileBuildPhase < TurnPhase
 
     remaining = tile_obj.valid_destinations(
       board_contents: game.board_contents,
-      player_order: game_player.order, hand: wall_terrain || game_player.hand_terrains.first
+      player_order: game_player.order, hand: current_phase.default_terrain(game_player)
     )
     if walls_placed_after >= 2 || remaining.empty?
       game_player.mark_tile_used!("QuarryTile")
@@ -516,16 +518,10 @@ class TurnPhase::TileBuildPhase < TurnPhase
   # ignores the hand; a played-terrain tile (Oracle/Quarry) uses the locked
   # terrain, or spans both cards of an as-yet-unlocked two-card hand.
   def played_terrain_targets(board_contents, player)
-    if tile.uses_played_terrain? && effective_terrain(player).nil?
-      player.hand_terrains.flat_map do |terrain|
-        tile.valid_destinations(board_contents: board_contents, player_order: player.order, hand: terrain)
-      end.uniq
-    else
-      tile.valid_destinations(
-        board_contents: board_contents, player_order: player.order,
-        hand: effective_terrain(player) || player.hand_terrains.first
-      )
-    end
+    terrains = tile.uses_played_terrain? ? playable_terrains(player) : [ default_terrain(player) ]
+    terrains.flat_map do |terrain|
+      tile.valid_destinations(board_contents: board_contents, player_order: player.order, hand: terrain)
+    end.uniq
   end
 
   # The terrain(s) an Outpost build may target (adjacency waived): a played-
@@ -534,10 +530,10 @@ class TurnPhase::TileBuildPhase < TurnPhase
   def outpost_terrains(player)
     if tile.build_terrains
       tile.build_terrains
-    elsif tile.uses_played_terrain? && effective_terrain(player).nil?
-      player.hand_terrains
+    elsif tile.uses_played_terrain?
+      playable_terrains(player)
     else
-      [ tile.build_terrain || effective_terrain(player) || player.hand_terrains.first ].compact
+      [ tile.build_terrain || default_terrain(player) ].compact
     end
   end
 end
@@ -639,7 +635,7 @@ module TurnPhase::SettlementMoveOrchestration
   # terrain back from game.turn_phase (not self, which stays pre-lock).
   def lock_move_terrain(row, col, engine)
     game = engine.game
-    if tile&.uses_played_terrain? && chosen_terrain.nil? && game.current_player.hand_terrains.size > 1
+    if tile&.uses_played_terrain? && playable_terrains(game.current_player).size > 1
       engine.lock_terrain!(game.board_contents.terrain_at(row, col), chosen_terrain)
     end
   end
@@ -695,7 +691,7 @@ class TurnPhase::SettlementMovePhase < TurnPhase
     tile_klass = tile_klass_name
     tile_obj = tile
     lock_move_terrain(row, col, engine)
-    hand_arg = game.turn_phase.effective_terrain(game.current_player) || game.current_player.hand_terrains.first
+    hand_arg = game.turn_phase.default_terrain(game.current_player)
     return "Not available" unless tile_obj.valid_destinations(
       from_row: from_coord.row, from_col: from_coord.col,
       board_contents: game.board_contents, player_order: game.current_player.order, hand: hand_arg
@@ -1481,11 +1477,7 @@ class TurnPhase::SiloPhase < TurnPhase
 
   # Where a piece may go: empty hexes of suitable terrain next to any of your pieces.
   def cells_next_to(board_contents, sources, terrains)
-    sources.flat_map do |row, col|
-      board_contents.neighbors_where(row, col) do |r, c|
-        board_contents.available_for_building?(r, c) && terrains.include?(board_contents.terrain_at(r, c))
-      end
-    end.uniq
+    sources.flat_map { |row, col| board_contents.buildable_neighbors(row, col, terrains) }.uniq
   end
 
   # A moving piece never anchors itself; every kind of piece uses the settlement rule.

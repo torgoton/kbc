@@ -343,4 +343,38 @@ class BoardStateTest < ActiveSupport::TestCase
 
     assert_equal [ [ 3, 4 ] ], BoardState.load(BoardState.dump(state)).scouts_for(1)
   end
+
+  # Terrain by row: row 4 grass, row 5 forest, row 6 water.
+  def terrain_state
+    state = BoardState.new
+    state.terrain_source = Struct.new(:x) { def terrain_at(row, _col) = { 4 => "G", 5 => "F", 6 => "W" }.fetch(row, "G") }.new
+    state
+  end
+
+  test "buildable_at? needs an empty, unblocked hex of one of the terrains" do
+    state = terrain_state
+    assert state.buildable_at?(4, 4, "G")
+    assert state.buildable_at?(4, 4, %w[F G])
+    assert_not state.buildable_at?(4, 4, "F"), "wrong terrain"
+    assert_not state.buildable_at?(6, 4, %w[G F]), "water is not a build terrain here"
+    state.place_settlement(4, 4, 0)
+    assert_not state.buildable_at?(4, 4, "G"), "occupied"
+  end
+
+  test "buildable_at? is false next to a warrior" do
+    state = terrain_state
+    state.place_warrior(4, 5, 1)
+    assert_not state.buildable_at?(4, 4, "G")
+    assert state.buildable_at?(4, 8, "G")
+  end
+
+  test "buildable_neighbors lists the neighbors that are buildable on those terrains" do
+    state = terrain_state
+    all = state.neighbors(5, 5)
+    assert_equal all.select { |r, _| r == 4 }.sort, state.buildable_neighbors(5, 5, "G").sort
+    assert_equal all.select { |r, _| r == 5 }.sort, state.buildable_neighbors(5, 5, "F").sort
+    assert_equal all.reject { |r, _| r == 6 }.sort, state.buildable_neighbors(5, 5, %w[G F]).sort
+    state.place_settlement(*all.find { |r, _| r == 4 }, 0)
+    assert_equal all.select { |r, _| r == 4 }.size - 1, state.buildable_neighbors(5, 5, "G").size
+  end
 end

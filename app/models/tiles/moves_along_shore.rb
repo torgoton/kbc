@@ -10,9 +10,7 @@ module Tiles
     end
 
     def valid_destinations(from_row: nil, from_col: nil, board_contents:, player_order: nil, hand: nil, budget: nil)
-      shore(board_contents).select do |r, c|
-        board_contents.available_for_building?(r, c) && Tiles::Tile::BUILDABLE_TERRAIN.include?(board_contents.terrain_at(r, c))
-      end
+      shore(board_contents).select { |r, c| board_contents.buildable_at?(r, c, Tiles::Tile::BUILDABLE_TERRAIN) }
     end
   end
 end

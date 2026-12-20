@@ -19,8 +19,7 @@ module Tiles
           r2 = r1 + dr2
           c2 = c1 + dc2
           next unless board_contents.in_bounds?(r2, c2, from: r1)
-          next unless board_contents.available_for_building?(r2, c2)
-          next unless BUILDABLE_TERRAIN.include?(board_contents.terrain_at(r2, c2))
+          next unless board_contents.buildable_at?(r2, c2, BUILDABLE_TERRAIN)
           [ r2, c2 ]
         end
       end
