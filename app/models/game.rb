@@ -655,7 +655,7 @@ class Game < ApplicationRecord
   # No mandatory settlement has been built yet this turn. Locking Swamp (possibly via a
   # tile, before the mandatory action) lowers the full count by one without building.
   def mandatory_untouched?(game_player)
-    start = game_player.supply["mandatory_start"] || MANDATORY_COUNT + game_player.temple_due
+    start = game_player.mandatory_start || MANDATORY_COUNT + game_player.temple_due
     swamp = turn_phase.chosen_terrain == "B" && start > game_player.temple_due ? 1 : 0
     mandatory_count == start - swamp
   end
