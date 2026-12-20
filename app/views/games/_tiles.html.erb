@@ -8,11 +8,11 @@
     <% description = tile_obj.description %>
     <% type = tile["klass"].delete_suffix("Tile").downcase %>
     <% category = "category-#{tile_obj.tile_category}" %>
-    <% used = engine.tile_used?(tile) %>
+    <% used = view.tile_used?(tile) %>
 
     <% if tile_obj.outpost_tile? %>
       <% outpost_on = game.current_action["outpost_active"] %>
-      <% selectable = my_turn && engine.outpost_activatable?(tile) %>
+      <% selectable = my_turn && view.outpost_activatable?(tile) %>
       <% state = outpost_on ? "tile-active" : used ? "tile-used" : selectable ? "tile-activatable" : "tile-inactive" %>
       <% if selectable %>
         <%= button_to activate_tile_game_path(game, tile: tile["klass"]) do %>
@@ -30,10 +30,10 @@
     <% else %>
       <% active = player.id == game.current_player_id && !used && game.current_action["type"] == type && marked_active_type != type %>
       <% marked_active_type = type if active %>
-      <% activatable = my_turn && engine.tile_activatable?(tile) %>
+      <% activatable = my_turn && view.tile_activatable?(tile) %>
       <% state = active ? "tile-active" : used ? "tile-used" : activatable ? "tile-activatable" : "tile-inactive" %>
 
-      <% choices = activatable && tile_obj.activation == :special ? tile_obj.activation_choices(engine:, player:) : [] %>
+      <% choices = activatable && tile_obj.activation == :special ? tile_obj.activation_choices(view:, player:) : [] %>
       <% if choices.any? %>
         <div class="player-tile-popup"
              data-controller="meeple-popup"

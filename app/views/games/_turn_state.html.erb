@@ -1,10 +1,10 @@
 <span class="turn-state-text">
-  <%= game.turn_state(engine) %>
+  <%= game.turn_state(view) %>
   <span class="mandatory-count"><%= game.mandatory_count %></span>
   <span id="current-action"
     data-type="<%= game.current_action&.dig('type') %>"
     data-from="<%= game.current_action&.dig('from') %>"
-    data-buildable="<%= engine.buildable_cells.to_json %>"
-    data-clusters="<%= engine.city_hall_clusters.to_json %>">
+    data-buildable="<%= view.buildable_cells.to_json %>"
+    data-clusters="<%= view.city_hall_clusters.to_json %>">
   </span>
 </span>

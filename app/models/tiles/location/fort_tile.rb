@@ -9,7 +9,7 @@ module Tiles
       def phase_class = TurnPhase::FortPhase
       def activation = :special
       def activation_warning = "Cannot be undone!"
-      def activation_choices(engine:, player:) = [ { label: "Draw & Build" } ]
+      def activation_choices(view:, player:) = [ { label: "Draw & Build" } ]
 
       def activatable?(player_order:, board_contents:, hand: nil, supply: Hash.new(0))
         true

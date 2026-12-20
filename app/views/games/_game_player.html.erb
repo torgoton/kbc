@@ -42,7 +42,7 @@
     <% end %>
     <% if is_me && game.id %>
       <div class="undo-button-wrapper" data-controller="undo-dropdown">
-        <% undo_enabled = my_turn && engine.undo_allowed? %>
+        <% undo_enabled = my_turn && view.undo_allowed? %>
         <%= form_with url: undo_move_game_path(game), method: :post, local: true, class: "undo-form" do |f| %>
           <button type="submit" class="undo-btn undo-main" <%= "disabled" unless undo_enabled %>>
             Undo
@@ -82,7 +82,7 @@
         <%= content_tag :span, player.supply["settlements"], class: "settlement-count" %>
         <%= render "games/settlement", color: player_color(player.order), css_class: "settlement-icon" %>
       </div>
-      <%= render "games/temple_pieces", player:, game:, engine:, is_me:, my_turn: %>
+      <%= render "games/temple_pieces", player:, game:, view:, is_me:, my_turn: %>
       <% if player.cathedral_count.positive? || player.holds_tile?(klass: "CathedralTile") %>
         <span class="cathedral-count" title="Cathedral count: settlements you can build with the Cathedral tile">
           <span class="cathedral-count-icon"></span><%= player.cathedral_count %>
@@ -101,5 +101,5 @@
   </div>
 </div>
 <div class="player-action-zone">
-  <%= render partial: "games/tiles", locals: { game:, player:, n:, engine:, my_turn: } if game.id %>
+  <%= render partial: "games/tiles", locals: { game:, player:, n:, view:, my_turn: } if game.id %>
 </div>

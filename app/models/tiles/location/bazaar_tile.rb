@@ -6,8 +6,8 @@ module Tiles
 
       def activation = :special
 
-      def activation_choices(engine:, player:)
-        engine.bazaar_entries(player).map { |entry| { label: entry[:label], copy: entry[:klass], mode: entry[:mode] } }
+      def activation_choices(view:, player:)
+        view.bazaar_entries(player).map { |entry| { label: entry[:label], copy: entry[:klass], mode: entry[:mode] } }
       end
       def bazaar_tile? = true
       def bazaar_copyable? = false

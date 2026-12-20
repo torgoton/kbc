@@ -351,10 +351,10 @@ class Game < ApplicationRecord
     silo_hexes.count { |row, col| (board_contents.neighbors(row, col) & mine).any? }
   end
 
-  def turn_state(engine = TurnEngine.new(self))
+  def turn_state(view = GameView.new(self))
     return "Waiting for players" if waiting?
     return "Game has ended" if completed?
-    engine.turn_state
+    view.turn_state
   end
 
   def turn_phase
@@ -546,11 +546,11 @@ class Game < ApplicationRecord
   end
 
   # Just this game's row in each player's list, which keeps its place.
-  def broadcast_my_game_row(engine)
+  def broadcast_my_game_row(view)
     @my_games_stale = false
     game_players.each do |gp|
       broadcast_replace_to("user_#{gp.user_id}", target: ActionView::RecordIdentifier.dom_id(self, :dashboard_row),
-        partial: "dashboard/my_game_row", locals: { game: self, viewer: gp.player, engine: })
+        partial: "dashboard/my_game_row", locals: { game: self, viewer: gp.player, view: })
     end
   end
 
@@ -591,7 +591,7 @@ class Game < ApplicationRecord
     ActiveRecord::Associations::Preloader.new(records: game_players.to_a, associations: :player).call
     link_current_player!
     instantiate
-    engine = TurnEngine.for_display(self)
+    view = GameView.new(self)
     scores = live_scores
 
     # public stuff
@@ -600,7 +600,7 @@ class Game < ApplicationRecord
       "game_#{id}",
       target: "turn-state",
       partial: "games/turn_state",
-      locals: { game: self, engine: engine, my_turn: false }
+      locals: { game: self, view:, my_turn: false }
     )
     # - resources
     broadcast_update_to(
@@ -632,7 +632,7 @@ class Game < ApplicationRecord
     )
     # Each panel exists in two versions: the owner's own, and the masked one everybody else
     # (opponents and observers) sees. Observers get the same HTML, so they add no rendering.
-    masked = game_players.to_h { |gp| [ gp.id, render_player_panel(gp, is_me: false, engine:, scores:) ] }
+    masked = game_players.to_h { |gp| [ gp.id, render_player_panel(gp, is_me: false, view:, scores:) ] }
 
     # private stuff - each player
     game_players.each do |viewer|
@@ -641,14 +641,14 @@ class Game < ApplicationRecord
         broadcast_update_to(
           "game_player_#{viewer.id}_private", # player's private channel
           target: "game_player_#{displayed_player.id}",
-          html: is_me ? render_player_panel(viewer, is_me: true, engine:, scores:) : masked[displayed_player.id]
+          html: is_me ? render_player_panel(viewer, is_me: true, view:, scores:) : masked[displayed_player.id]
         )
       end
       broadcast_update_to(
         "game_player_#{viewer.id}_private",
         target: "end-turn-area",
         partial: "games/end_turn",
-        locals: { game: self, engine: engine, my_turn: viewer == current_player, my_player: viewer }
+        locals: { game: self, view:, my_turn: viewer == current_player, my_player: viewer }
       )
     end
 
@@ -662,7 +662,7 @@ class Game < ApplicationRecord
     # A move within a turn changes no dashboard list; the turn passing or the game starting or ending does.
     case @my_games_stale
     when :list then broadcast_my_games
-    when :row then broadcast_my_game_row(engine)
+    when :row then broadcast_my_game_row(view)
     end
   end
 
@@ -812,9 +812,9 @@ class Game < ApplicationRecord
 
   private
 
-  def render_player_panel(player, is_me:, engine:, scores:)
+  def render_player_panel(player, is_me:, view:, scores:)
     ApplicationController.render(partial: "games/game_player", formats: [ :html ],
-      locals: { game: self, player:, n: is_me ? 0 : 1, is_me:, engine:, scores: })
+      locals: { game: self, player:, n: is_me ? 0 : 1, is_me:, view:, scores: })
   end
 
   def notify_turn
