@@ -59,7 +59,7 @@
   </div>
   <div class="player-stats">
     <% display_cards = (is_me || game.turn_player_id == player.id) ? Array(player.hand) : Array(player.hand).map { "Z" } %>
-    <% chosen = (game.current_player_id == player.id) ? game.current_action["chosen_terrain"] : nil %>
+    <% chosen = (game.current_player_id == player.id) ? view.chosen_terrain : nil %>
     <% if game.native_soil %>
       <span class="side-card native-soil" title="Native Soil: <%= Boards::Board.card_name(game.native_soil) %> is always yours to play">
         <span class="side-card-label">Native Soil</span>
@@ -70,7 +70,7 @@
       <% shunned = chosen && !card.include?(chosen) %>
       <%= render "games/card", card: card, shunned: shunned %>
     <% end %>
-    <% fort_terrain = (game.current_player_id == player.id) ? game.current_action["fort_terrain"] : nil %>
+    <% fort_terrain = (game.current_player_id == player.id) ? view.fort_terrain : nil %>
     <% if fort_terrain %>
       <span class="side-card" title="Fort drew <%= Boards::Board.card_name(fort_terrain) %>">
         <span class="side-card-label">Fort drew</span>

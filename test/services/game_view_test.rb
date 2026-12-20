@@ -58,11 +58,11 @@ class GameViewTest < ActiveSupport::TestCase
        end_tile_action confirm_canoe skip_canoe silo_choice choose_temple_piece game].each do |mutator|
       assert_not_respond_to view, mutator
     end
-    assert_equal (GameView::QUERIES + %i[tile_activatable?]).sort, GameView.public_instance_methods(false).sort
+    assert_equal (GameView::QUERIES + GameView::PHASE_READS + %i[active_type tile_activatable?]).sort, GameView.public_instance_methods(false).sort
   end
 
   test "the views and partials ask a GameView only for what it answers, and never build an engine" do
-    answered = GameView::QUERIES + %i[tile_activatable?]
+    answered = GameView::QUERIES + GameView::PHASE_READS + %i[active_type tile_activatable?]
     files = Dir[Rails.root.join("app/views/**/*.erb")]
     asked = files.flat_map { |f| File.read(f).scan(/\bview\.(\w+[?]?)/).flatten }.uniq
     assert_empty asked - answered.map(&:to_s)
@@ -81,5 +81,29 @@ class GameViewTest < ActiveSupport::TestCase
       counting = false # a prepended module cannot be removed; stop it counting
     end
     assert_equal 1, built
+  end
+
+  test "reads what the active Sub-phase shows, from the phase" do
+    @game.update!(current_action: { "type" => "quarry", "klass" => "QuarryTile", "remaining" => 2, "chosen_terrain" => "G", "outpost_active" => true })
+    view = GameView.new(@game)
+    assert_equal "quarry", view.active_type
+    assert_equal 2, view.remaining
+    assert_equal "G", view.chosen_terrain
+    assert view.outpost_active?
+    assert_nil view.budget
+    assert_equal "QuarryTile", @game.active_klass
+  end
+
+  test "mandatory shows no tile progress" do
+    view = GameView.new(@game)
+    assert_equal "mandatory", view.active_type
+    assert_nil view.remaining
+    assert_nil view.fort_terrain
+    assert_not view.outpost_active?
+  end
+
+  test "no view reaches into current_action" do
+    offenders = Dir[Rails.root.join("app/views/**/*.erb")].select { |f| File.read(f).include?("current_action") }
+    assert_empty offenders.map { |f| f.delete_prefix("#{Rails.root}/") }
   end
 end
