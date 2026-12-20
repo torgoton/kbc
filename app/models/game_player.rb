@@ -278,6 +278,25 @@ class GamePlayer < ApplicationRecord
     supply.delete("copy_via")
   end
   def extra_cards = supply["extra_cards"].to_i
+  def add_extra_card! = supply["extra_cards"] = extra_cards + 1
+  def clear_extra_cards! = supply.delete("extra_cards")
+
+  def start_copy!(target_klass, via: nil)
+    supply["bazaar_copy"] = target_klass
+    supply["copy_via"] = via if via
+  end
+
+  # The mandatory builds this turn started with, once the first build or lock has moved the count.
+  def mandatory_start = supply["mandatory_start"]
+  def mandatory_start!(count) = supply["mandatory_start"] = count
+
+  def pick_temple_piece!(piece) = supply["temple_pick"] = piece
+
+  # A build that paused for a Plateaus choice: the hex built, and the engine's reaction state.
+  def plateau = supply["plateau"]
+  def plateau_from = plateau&.dig("from")
+  def pause_for_plateau!(from:, reaction_done:, emptied:) = supply["plateau"] = { "from" => from, "reaction_done" => reaction_done, "emptied" => emptied }
+  def clear_plateau! = supply.delete("plateau")
 
   def mark_tile_used!(klass)
     if copying_through_bazaar?(klass)

@@ -11,7 +11,7 @@
     <% used = view.tile_used?(tile) %>
 
     <% if tile_obj.outpost_tile? %>
-      <% outpost_on = game.current_action["outpost_active"] %>
+      <% outpost_on = view.outpost_active? %>
       <% selectable = my_turn && view.outpost_activatable?(tile) %>
       <% state = outpost_on ? "tile-active" : used ? "tile-used" : selectable ? "tile-activatable" : "tile-inactive" %>
       <% if selectable %>
@@ -28,7 +28,7 @@
         </div>
       <% end %>
     <% else %>
-      <% active = player.id == game.current_player_id && !used && game.current_action["type"] == type && marked_active_type != type %>
+      <% active = player.id == game.current_player_id && !used && view.active_type == type && marked_active_type != type %>
       <% marked_active_type = type if active %>
       <% activatable = my_turn && view.tile_activatable?(tile) %>
       <% state = active ? "tile-active" : used ? "tile-used" : activatable ? "tile-activatable" : "tile-inactive" %>
@@ -68,11 +68,11 @@
         </div>
       <% end %>
 
-      <% if active && game.current_action["remaining"] %>
-        <span class="tile-progress"><%= game.current_action["remaining"] %> left</span>
+      <% if active && view.remaining %>
+        <span class="tile-progress"><%= view.remaining %> left</span>
       <% end %>
-      <% if active && game.current_action["budget"] %>
-        <span class="tile-progress"><%= game.current_action["budget"] %> steps left</span>
+      <% if active && view.budget %>
+        <span class="tile-progress"><%= view.budget %> steps left</span>
       <% end %>
     <% end %>
   <% end %>

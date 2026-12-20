@@ -2,8 +2,8 @@
   <%= game.turn_state(view) %>
   <span class="mandatory-count"><%= game.mandatory_count %></span>
   <span id="current-action"
-    data-type="<%= game.current_action&.dig('type') %>"
-    data-from="<%= game.current_action&.dig('from') %>"
+    data-type="<%= view.active_type %>"
+    data-from="<%= view.from %>"
     data-buildable="<%= view.buildable_cells.to_json %>"
     data-clusters="<%= view.city_hall_clusters.to_json %>">
   </span>

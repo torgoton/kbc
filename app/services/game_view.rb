@@ -8,10 +8,17 @@ class GameView
     tile_used? turn_endable? turn_state undo_allowed? unspent_tile_count
   ].freeze
 
+  # What the active Sub-phase shows: the partials read these, never the raw current_action.
+  PHASE_READS = %i[chosen_terrain fort_terrain outpost_active? remaining budget from].freeze
+
   def initialize(game)
     @engine = TurnEngine.new(game)
+    @phase = game.turn_phase
     @activatable = {}
   end
+
+  PHASE_READS.each { |read| define_method(read) { @phase.public_send(read) } }
+  def active_type = @phase.type
 
   QUERIES.each do |query|
     define_method(query) { |*args| @engine.public_send(query, *args) }

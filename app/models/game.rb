@@ -361,6 +361,9 @@ class Game < ApplicationRecord
     TurnPhase.deserialize(current_action)
   end
 
+  # The tile class of the active Sub-phase, for the board's per-hex partial (cheaper than a phase each).
+  def active_klass = current_action["klass"]
+
   # Phases that don't track the locked terrain (Sword, Resettlement, ...) would drop it;
   # carry it in current_action so reset_to_mandatory can restore it.
   def turn_phase=(phase)
@@ -536,7 +539,7 @@ class Game < ApplicationRecord
   # are drawn for the current player). The decree is set at the start only.
   # Anything the partial starts to read must be added here (see BoardBroadcastTest).
   def board_render_key
-    [ BoardState.dump(board_contents), current_action["klass"], current_player&.order,
+    [ BoardState.dump(board_contents), active_klass, current_player&.order,
       game_players.map { |gp| gp.supply["mayors"] } ]
   end
 
@@ -652,7 +655,7 @@ class Game < ApplicationRecord
   # No mandatory settlement has been built yet this turn. Locking Swamp (possibly via a
   # tile, before the mandatory action) lowers the full count by one without building.
   def mandatory_untouched?(game_player)
-    start = game_player.supply["mandatory_start"] || MANDATORY_COUNT + game_player.temple_due
+    start = game_player.mandatory_start || MANDATORY_COUNT + game_player.temple_due
     swamp = turn_phase.chosen_terrain == "B" && start > game_player.temple_due ? 1 : 0
     mandatory_count == start - swamp
   end

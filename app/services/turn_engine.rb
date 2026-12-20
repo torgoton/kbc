@@ -98,7 +98,7 @@ class TurnEngine
 
   def plateau_pending? = @game.playing? && plateau_from.present?
 
-  def plateau_from = @game.current_player&.supply&.dig("plateau", "from")
+  def plateau_from = @game.current_player&.plateau_from
 
   def plateau_options(row, col)
     @game.instantiate
@@ -115,7 +115,7 @@ class TurnEngine
     added = after - before
     return false unless added.one? && (before - after).empty? && !@game.board_contents.city_hall_at?(*added.first)
     return false if plateau_options(*added.first).empty?
-    player.supply["plateau"] = { "from" => added.first, "reaction_done" => @reaction_done, "emptied" => @emptied.size }
+    player.pause_for_plateau!(from: added.first, reaction_done: @reaction_done, emptied: @emptied.size)
     @reaction_done = false
     @emptied.clear
     player.save
@@ -132,7 +132,7 @@ class TurnEngine
       move_piece(from, target, by: player, action: "plateau_move", deliberate: false,
                  message: "#{player.player.handle} moved the settlement from [#{from[0]}, #{from[1]}] to the mountain at [#{target[0]}, #{target[1]}]")
     end
-    pending = player.supply.delete("plateau")
+    pending = player.clear_plateau!
     @reaction_done = pending["reaction_done"]
     emptied = pending["emptied"] == true ? 1 : pending["emptied"].to_i # true: saved before the count was kept
     emptied.times { @emptied << :deferred }
@@ -365,8 +365,7 @@ class TurnEngine
       payload: { "klass" => target_klass, "mode" => mode, "via" => via },
       message: "#{handle} chose to use the #{name} action with Spy Network"
     )
-    game_player.supply["bazaar_copy"] = target_klass
-    game_player.supply["copy_via"] = "SpyNetworkTile"
+    game_player.start_copy!(target_klass, via: "SpyNetworkTile")
     begin_copied_action(game_player, target_klass, mode)
     game_player.clear_copy! if @game.turn_phase.mandatory_build? # nothing left to do
   end
@@ -397,7 +396,7 @@ class TurnEngine
       payload: { "klass" => target_klass, "mode" => mode },
       message: "#{handle} chose to copy the #{name} action with Bazaar"
     )
-    game_player.supply["bazaar_copy"] = target_klass
+    game_player.start_copy!(target_klass)
     begin_copied_action(game_player, target_klass, mode)
     game_player.clear_copy! if @game.turn_phase.mandatory_build? # nothing left to do
   end
@@ -652,7 +651,7 @@ class TurnEngine
     new_cards = [ @game.next_card ]
     new_cards << @game.next_card if has_crossroads_tile?(game_player)
     game_player.extra_cards.times { new_cards << @game.next_card }
-    game_player.supply.delete("extra_cards")
+    game_player.clear_extra_cards!
     game_player.clear_copy!
     game_player.supply.delete("rovers")
     game_player.hand = new_cards
@@ -670,7 +669,7 @@ class TurnEngine
     @game.current_player.start_temple_turn!
     @game.mandatory_count = Game::MANDATORY_COUNT + @game.current_player.temple_due
     @game.clamp_mandatory_to_supply!(@game.current_player)
-    @game.current_player.supply["mandatory_start"] = @game.mandatory_count
+    @game.current_player.mandatory_start!(@game.mandatory_count)
     # Forfeit expired nomad tiles
     game_player.tiles = (game_player.tiles || []).reject do |tile|
       tile["expires_on_turn"] && tile["expires_on_turn"] == @game.turn_number
@@ -716,7 +715,7 @@ class TurnEngine
     game_player = @game.current_player
     record_move(action: "choose_temple_piece", deliberate: true, reversible: true, payload: { "piece" => piece },
                 message: "#{game_player.player.handle} will build a #{piece} from Temple next")
-    game_player.supply["temple_pick"] = piece
+    game_player.pick_temple_piece!(piece)
     nil
   end
 
@@ -1438,7 +1437,7 @@ class TurnEngine
   def begin_copied_action(game_player, klass_name, mode)
     tile_obj = Tiles::Tile.for_klass(klass_name).new(0)
     if tile_obj.crossroads_tile?
-      game_player.supply["extra_cards"] = game_player.extra_cards + 1
+      game_player.add_extra_card!
       game_player.mark_tile_used!(klass_name)
     elsif tile_obj.cathedral_tile?
       begin_cathedral(game_player, mode)

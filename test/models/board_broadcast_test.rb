@@ -56,7 +56,7 @@ class BoardBroadcastTest < ActiveSupport::TestCase
   test "the board partials read only what board_render_key covers" do
     partials = %w[board quadrant hex cell_content settlement mayor_markers island scout ship warrior wagon]
     read = partials.flat_map { |p| File.read(Rails.root.join("app/views/games/_#{p}.html.erb")).scan(/\bgame\.(\w+)/).flatten }.uniq.sort
-    covered = %w[board board_contents current_action current_player game_players]
+    covered = %w[active_klass board board_contents current_action current_player game_players]
     fixed = %w[cave_hexes ferry_hex volcano_hex]
     assert_empty read - covered - fixed
   end
