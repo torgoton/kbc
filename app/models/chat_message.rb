@@ -37,6 +37,6 @@ class ChatMessage < ApplicationRecord
       partial: "games/chat_message",
       locals: { message: self }
     )
-    game.broadcast_sound("chat") if game_player_id.present?
+    GameBroadcaster.new(game).sound("chat") if game_player_id.present?
   end
 end

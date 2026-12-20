@@ -32,7 +32,7 @@ class GamesController < ApplicationController
       if @game.save
         log_table_opened
         Notifier.invited(@game)
-        @game.broadcast_dashboard_update
+        GameBroadcaster.new(@game).dashboard
         format.html { redirect_to dashboard_path, notice: "Game created" }
         format.json { render :show, status: :created, location: @game }
       else
@@ -104,8 +104,8 @@ class GamesController < ApplicationController
     log_table_joined
     # MVP: 2 players every game, so just start it now
     @game.start
-    @game.broadcast_dashboard_update
-    @game.broadcast_redirect(@game.opener) # nobody has the game page open yet, so no game broadcast
+    GameBroadcaster.new(@game).dashboard
+    GameBroadcaster.new(@game).redirect(@game.opener) # nobody has the game page open yet, so no game broadcast
     redirect_to game_path(@game)
   rescue ActiveRecord::RecordNotFound # canceled or declined while we waited for the lock
     table_gone
@@ -121,7 +121,7 @@ class GamesController < ApplicationController
       game.waiting? && game.invited_user_id == Current.user.id && game.destroy
     end
     return table_gone unless declined
-    game.broadcast_dashboard_update
+    GameBroadcaster.new(game).dashboard
     Notifier.declined(owner, Current.user.handle)
     redirect_to dashboard_path, notice: "Invitation declined"
   rescue ActiveRecord::RecordNotFound
@@ -136,7 +136,7 @@ class GamesController < ApplicationController
       game.waiting? && game.opener == Current.user && game.destroy
     end
     if canceled
-      game.broadcast_dashboard_update
+      GameBroadcaster.new(game).dashboard
       redirect_to dashboard_path, notice: "Table canceled"
     else
       redirect_to dashboard_path, alert: "Unable to cancel table"
@@ -153,7 +153,7 @@ class GamesController < ApplicationController
       format.html { redirect_to @game }
       format.turbo_stream { head :no_content }
     end
-    @game.broadcast_sound("undo")
+    GameBroadcaster.new(@game).sound("undo")
   end
 
   def undo_max_moves
@@ -164,7 +164,7 @@ class GamesController < ApplicationController
       format.html { redirect_to @game }
       format.turbo_stream { head :no_content }
     end
-    @game.broadcast_sound("undo")
+    GameBroadcaster.new(@game).sound("undo")
   end
 
   def end_tile_action
@@ -338,7 +338,7 @@ class GamesController < ApplicationController
 
   def broadcast_game_update
     started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    @game.broadcast_game_update
+    GameBroadcaster.new(@game).game_update
   ensure
     log_game_timing("broadcast", started_at)
   end

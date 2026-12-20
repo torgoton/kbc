@@ -76,7 +76,7 @@ class GameViewTest < ActiveSupport::TestCase
     counter = Module.new { define_method(:new) { |*args| built += 1 if counting; super(*args) } }
     TurnEngine.singleton_class.prepend(counter)
     begin
-      @game.broadcast_game_update
+      GameBroadcaster.new(@game).game_update
     ensure
       counting = false # a prepended module cannot be removed; stop it counting
     end

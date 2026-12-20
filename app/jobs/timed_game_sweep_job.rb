@@ -49,7 +49,7 @@ class TimedGameSweepJob < ApplicationJob
       opener = game.game_players.first&.player
       next unless opener && offline_for_at_least?(opener, OFFLINE_CUTOFF)
       game.destroy
-      game.broadcast_dashboard_update
+      GameBroadcaster.new(game).dashboard
     end
   end
 
@@ -59,7 +59,7 @@ class TimedGameSweepJob < ApplicationJob
       next unless current && current.clock_started_at.nil?
       next unless offline_for_at_least?(current.player, OFFLINE_CUTOFF)
       game.destroy
-      game.broadcast_dashboard_update
+      GameBroadcaster.new(game).dashboard
     end
   end
 

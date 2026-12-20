@@ -8,7 +8,7 @@ class BoardBroadcastTest < ActiveSupport::TestCase
   def build_hex = @scenario.buildable_cells.first
 
   def board_sent_after
-    streams = capture_turbo_stream_broadcasts("game_#{@scenario.game.id}") { yield; @scenario.game.broadcast_game_update }
+    streams = capture_turbo_stream_broadcasts("game_#{@scenario.game.id}") { yield; GameBroadcaster.new(@scenario.game).game_update }
     streams.any? { |s| s["target"] == "board" }
   end
 
@@ -47,7 +47,7 @@ class BoardBroadcastTest < ActiveSupport::TestCase
     @scenario.give_cathedral(0, count: 2)
     @scenario.set_mandatory(0)
     @scenario.activate_special_tile("CathedralTile", mode: "add")
-    @scenario.game.broadcast_game_update
+    GameBroadcaster.new(@scenario.game).game_update
     assert board_sent_after { }
   end
 

@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Display-only Fischer clock countdown. The server is authoritative: every
-// broadcast_game_update re-sends the true remaining-ms value, which resets
+// GameBroadcaster#game_update re-sends the true remaining-ms value, which resets
 // our local countdown (remainingMsValueChanged). We only tick locally
 // between broadcasts so the display doesn't look frozen.
 export default class extends Controller {

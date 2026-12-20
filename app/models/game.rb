@@ -505,18 +505,10 @@ class Game < ApplicationRecord
     log_game_results
     Notifier.game_ended(self)
     chat_messages.create!(body: "Game ended.")
-    broadcast_game_update
-    broadcast_end_game
-    broadcast_dashboard_update
-  end
-
-  def broadcast_end_game
-    broadcast_append_to(
-      "game_#{id}",
-      target: "game-area",
-      partial: "games/end_game_modal",
-      locals: { game: self, scores: scores }
-    )
+    broadcaster = GameBroadcaster.new(self)
+    broadcaster.game_update
+    broadcaster.end_game
+    broadcaster.dashboard
   end
 
   def winners
@@ -532,37 +524,6 @@ class Game < ApplicationRecord
     @board ||= Boards::Board.new(self)
     board_contents.terrain_source = @board
     @board
-  end
-
-  # The players' own game lists.
-  def broadcast_my_games
-    @my_games_stale = false
-    game_players.each do |gp|
-      user = gp.player
-      games = user.my_games.includes(:invited_user, current_player: :player, game_players: :player)
-      broadcast_update_to("user_#{user.id}", target: "dashboard-my-games",
-        partial: "dashboard/my_games", locals: { games:, viewer: user })
-    end
-  end
-
-  # Just this game's row in each player's list, which keeps its place.
-  def broadcast_my_game_row(view)
-    @my_games_stale = false
-    game_players.each do |gp|
-      broadcast_replace_to("user_#{gp.user_id}", target: ActionView::RecordIdentifier.dom_id(self, :dashboard_row),
-        partial: "dashboard/my_game_row", locals: { game: self, viewer: gp.player, view: })
-    end
-  end
-
-  # Every dashboard list, for every user: for when a table opens, fills or goes away, or a game ends.
-  def broadcast_dashboard_update
-    broadcast_my_games
-    User.where(approved: true).each do |user|
-      broadcast_update_to("user_#{user.id}", target: "dashboard-waiting-games",
-        partial: "dashboard/waiting_games", locals: { games: user.waiting_games, viewer: user })
-      broadcast_update_to("user_#{user.id}", target: "dashboard-realtime-games",
-        partial: "dashboard/realtime_games", locals: { games: user.realtime_waiting_games, viewer: user })
-    end
   end
 
   # Makes current_player the same object as its entry in game_players, so a change made through
@@ -581,90 +542,7 @@ class Game < ApplicationRecord
 
   # Set by an action that left what the board shows as it was; the next broadcast then leaves the
   # board alone. Every other broadcast renders it.
-  attr_accessor :board_unchanged
-
-  def broadcast_game_update
-    skip_board = board_unchanged
-    self.board_unchanged = false
-    @board = nil # reset the board so we can re-construct it from the game state
-    game_players.reload
-    ActiveRecord::Associations::Preloader.new(records: game_players.to_a, associations: :player).call
-    link_current_player!
-    instantiate
-    view = GameView.new(self)
-    scores = live_scores
-
-    # public stuff
-    # - turn state
-    broadcast_update_to( # first param is CHANNEL
-      "game_#{id}",
-      target: "turn-state",
-      partial: "games/turn_state",
-      locals: { game: self, view:, my_turn: false }
-    )
-    # - resources
-    broadcast_update_to(
-      "game_#{id}",
-      target: "common-resources",
-      partial: "games/common_resources",
-      locals: { game: self }
-    )
-    # - board/map
-    broadcast_update_to(
-      "game_#{id}",
-      target: "board",
-      partial: "games/board",
-      locals: { game: self }
-    ) unless skip_board
-    # - Island pull-tab (the decree is drawn when the game starts)
-    broadcast_update_to(
-      "game_#{id}",
-      target: "island-control",
-      partial: "games/island_tab",
-      locals: { game: self }
-    )
-    # - game log
-    broadcast_update_to(
-      "game_#{id}",
-      target: "log",
-      partial: "games/log",
-      locals: { game: self }
-    )
-    # Each panel exists in two versions: the owner's own, and the masked one everybody else
-    # (opponents and observers) sees. Observers get the same HTML, so they add no rendering.
-    masked = game_players.to_h { |gp| [ gp.id, render_player_panel(gp, is_me: false, view:, scores:) ] }
-
-    # private stuff - each player
-    game_players.each do |viewer|
-      game_players.each do |displayed_player|
-        is_me = viewer == displayed_player
-        broadcast_update_to(
-          "game_player_#{viewer.id}_private", # player's private channel
-          target: "game_player_#{displayed_player.id}",
-          html: is_me ? render_player_panel(viewer, is_me: true, view:, scores:) : masked[displayed_player.id]
-        )
-      end
-      broadcast_update_to(
-        "game_player_#{viewer.id}_private",
-        target: "end-turn-area",
-        partial: "games/end_turn",
-        locals: { game: self, view:, my_turn: viewer == current_player, my_player: viewer }
-      )
-    end
-
-    # public per-player panel - lets observers (non-players) see live updates,
-    # masked exactly like a fresh page load would mask them (never a real hand,
-    # except the current player's, which is publicly displayed per the rules).
-    masked.each do |id, html|
-      broadcast_update_to("game_player_#{id}", target: "game_player_#{id}", html:)
-    end
-
-    # A move within a turn changes no dashboard list; the turn passing or the game starting or ending does.
-    case @my_games_stale
-    when :list then broadcast_my_games
-    when :row then broadcast_my_game_row(view)
-    end
-  end
+  attr_accessor :board_unchanged, :my_games_stale
 
   def capture_snapshot
     {
@@ -745,24 +623,6 @@ class Game < ApplicationRecord
     result.transform_values { |s| s["total"] }
   end
 
-  SOUND_KEY_FORMAT = /\A[a-z_]+\z/
-
-  # Tell `user`'s open dashboard to jump into this game (a table they opened was joined).
-  def broadcast_redirect(user)
-    Turbo::StreamsChannel.broadcast_render_to(
-      "user_#{user.id}",
-      inline: %(<turbo-stream action="redirect" url="#{Rails.application.routes.url_helpers.game_path(self)}"></turbo-stream>)
-    )
-  end
-
-  def broadcast_sound(key)
-    return unless key&.match?(SOUND_KEY_FORMAT)
-    Turbo::StreamsChannel.broadcast_render_to(
-      "game_#{id}",
-      inline: %(<turbo-stream action="play_sound" key="#{key}"></turbo-stream>)
-    )
-  end
-
   def board_has_quarry?
     board.map.any? { |s| s.location_hexes.any? { |h| h[:k] == "Quarry" } }
   end
@@ -811,11 +671,6 @@ class Game < ApplicationRecord
   end
 
   private
-
-  def render_player_panel(player, is_me:, view:, scores:)
-    ApplicationController.render(partial: "games/game_player", formats: [ :html ],
-      locals: { game: self, player:, n: is_me ? 0 : 1, is_me:, view:, scores: })
-  end
 
   def notify_turn
     return unless @turn_passed && !@holding_turn_notice
