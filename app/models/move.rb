@@ -53,7 +53,7 @@ class Move < ApplicationRecord
   private
 
   def broadcast_sound
-    game.broadcast_sound(sound_key)
+    GameBroadcaster.new(game).sound(sound_key)
   end
 
   def sound_key

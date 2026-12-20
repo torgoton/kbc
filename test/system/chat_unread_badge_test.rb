@@ -29,7 +29,7 @@ class ChatUnreadBadgeTest < ApplicationSystemTestCase
       deliberate: true,
       reversible: false
     )
-    @game.broadcast_game_update
+    GameBroadcaster.new(@game).game_update
     assert_text "Chris did something"
     assert_selector ".chat-badge.hidden", visible: :all
 
