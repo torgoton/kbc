@@ -7,7 +7,17 @@ window.Turbo.StreamActions.redirect = function () {
   window.Turbo.visit(this.getAttribute("url"))
 }
 
+// A browser that was suspended delivers the cues it missed in a burst as it wakes. Cues heard live,
+// even in a background tab, are kept; only the burst right after waking is dropped.
+const WAKE_QUIET_MS = 2000
+let wokeAt = -Infinity
+const woke = () => { if (!document.hidden) wokeAt = performance.now() }
+document.addEventListener("visibilitychange", woke)
+document.addEventListener("resume", woke)
+window.addEventListener("pageshow", woke)
+
 window.Turbo.StreamActions.play_sound = function () {
+  if (performance.now() - wokeAt < WAKE_QUIET_MS) return
   window.SoundManager?.play(this.getAttribute("key"))
 }
 
