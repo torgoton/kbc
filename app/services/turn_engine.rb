@@ -1054,13 +1054,21 @@ class TurnEngine
   # The Aftermath of a build (settlement, warrior, wagon, ship, City Hall): goals decided at each
   # hex, Mayors once per row, then tile pickup.
   def after_piece_placed(game_player, hexes, terrain = nil)
+    phase_type = @game.turn_phase.type
     hexes.each do |row, col|
-      check_ambassadors_goal(game_player, row, col)
-      check_shepherds_goal(game_player, row, col, terrain || @game.board_contents.terrain_at(row, col))
-      check_rovers_goal(game_player, row, col)
+      each_goal_award(game_player) { |goal| goal.on_build(game_player, row, col, terrain: terrain || @game.board_contents.terrain_at(row, col), phase_type:) }
     end
-    hexes.map(&:first).uniq.each { |row| check_mayors_goal(game_player, row) }
+    hexes.map(&:first).uniq.each { |row| row_changed(game_player, row) }
     hexes.each { |row, col| apply_tile_pickup(game_player, row, col) }
+  end
+
+  # Asks each active goal (the block returns its Award or nil) and applies what comes back.
+  # Needs the game's goals only: a goal reads the board and decides, the engine records.
+  def each_goal_award(game_player)
+    Array(@game.goals).each do |key|
+      award = yield Scoring::GOAL_CLASSES.fetch(key).new(@game)
+      apply_award(game_player, key, award) if award
+    end
   end
 
   # An empty supply with nothing set aside means this player triggered the ending; a set-aside
@@ -1371,81 +1379,29 @@ class TurnEngine
     )
   end
 
-  def check_ambassadors_goal(game_player, row, col)
-    return unless Array(@game.goals).include?("ambassadors")
-    adjacent_opponent = @game.board_contents.neighbors(row, col).any? do |nr, nc|
-      p = @game.board_contents.player_at(nr, nc)
-      p && p != game_player.order
-    end
-    return unless adjacent_opponent
-    score_goal(game_player, "ambassadors", 1,
-      "#{game_player.player.handle} scored 1 point (Ambassadors)")
+  def row_changed(game_player, row)
+    each_goal_award(game_player) { |goal| goal.on_row_changed(game_player, row) }
   end
 
-  def check_shepherds_goal(game_player, row, col, terrain)
-    return unless Array(@game.goals).include?("shepherds")
-    no_adjacent_empty = @game.board_contents.neighbors(row, col).none? do |nr, nc|
-      @game.board_contents.empty?(nr, nc) && @game.board_contents.terrain_at(nr, nc) == terrain
-    end
-    return unless no_adjacent_empty
-    score_goal(game_player, "shepherds", 2,
-      "#{game_player.player.handle} scored 2 points (Shepherds)")
+  # The mandatory action's builds are in (called by the Sub-phase once per build).
+  def goals_after_mandatory_builds(game_player)
+    phase = @game.turn_phase
+    each_goal_award(game_player) { |goal| goal.on_mandatory_builds(game_player, builds: phase.builds || [], terrain: phase.chosen_terrain) }
   end
 
-  # 1 point for the first build in each board section during your own turn (not Canoe or Silo).
-  def check_rovers_goal(game_player, row, col)
-    return unless Array(@game.goals).include?("rovers")
-    return if %w[canoe silo].include?(@game.turn_phase.type)
-    section = row / 10 * 2 + col / 10
-    built_in = game_player.supply["rovers"] || []
-    return if built_in.include?(section)
-    game_player.supply["rovers"] = built_in + [ section ]
-    score_goal(game_player, "rovers", 1, "#{game_player.player.handle} scored 1 point (Rovers)")
+  def apply_award(game_player, key, award)
+    award.supply.each { |k, v| game_player.supply[k] = v }
+    return claim_row(game_player, award) if award.claim
+    score_goal(game_player, key, award.points, award.message)
   end
 
-  # A build or move leaving 4+ of your settlements on a row nobody has marked turns a settlement
-  # from your supply into that row's marker (scores 4 for Mayors).
-  def check_mayors_goal(game_player, row)
-    return unless Array(@game.goals).include?("mayors") && game_player.settlements_remaining?
-    players = @game.game_players.map { |gp| gp.id == game_player.id ? game_player : gp }
-    return if players.any? { |gp| Array(gp.supply["mayors"]).include?(row) }
-    return if @game.board_contents.settlements_for(game_player.order).count { |r, _| r == row } < 4
-    game_player.supply["mayors"] = Array(game_player.supply["mayors"]) + [ row ]
+  # Mayors: the row's marker costs a settlement from supply, which can empty it.
+  def claim_row(game_player, award)
     game_player.decrement_supply!
-    payload = { "row" => row }
+    payload = { "row" => award.claim }
     payload["triggered_ending"] = true if trigger_ending_if_supply_empty(game_player, game_player.owed_temple_pieces)
-    record_move(
-      action: "claim_mayor", deliberate: false, reversible: true, game_player: game_player, payload: payload,
-      message: "#{game_player.player.handle} claims Mayor of row #{row}"
-    )
-  end
-
-  def check_families_goal(game_player)
-    return unless Array(@game.goals).include?("families")
-    builds = @game.turn_phase.builds
-    # Only the first 3 mandatory builds count (Temple builds never do), where each was built, not
-    # where Plateaus moved it.
-    return unless builds.size == 3 && straight_line?(builds)
-    score_goal(game_player, "families", 2,
-      "#{game_player.player.handle} scored 2 points (Families)")
-  end
-
-  def straight_line?(positions)
-    a, b, c = positions
-    [ [ a, b, c ], [ a, c, b ], [ b, a, c ] ].any? do |p1, p2, p3|
-      in_same_direction?(p1, p2, p3)
-    end
-  end
-
-  def in_same_direction?(p1, p2, p3)
-    BoardState::STRAIGHT_LINES.any? do |steps|
-      dr1, dc1 = steps[p1[0] % 2]
-      mid = [ p1[0] + dr1, p1[1] + dc1 ]
-      next false unless mid == p2
-      dr2, dc2 = steps[p2[0] % 2]
-      far = [ p2[0] + dr2, p2[1] + dc2 ]
-      far == p3
-    end
+    record_move(action: "claim_mayor", deliberate: false, reversible: true, game_player: game_player, payload: payload,
+                message: award.message)
   end
 
   def score_goal(game_player, goal, points, message)
@@ -1508,7 +1464,7 @@ class TurnEngine
   def after_piece_moved(game_player, row, col)
     apply_tile_forfeit(game_player)
     apply_tile_pickup(game_player, row, col)
-    check_mayors_goal(game_player, row)
+    row_changed(game_player, row)
   end
 
   # Every player action runs in the action frame (see #action).
@@ -1524,6 +1480,6 @@ class TurnEngine
   # The turn steps a Sub-phase's #click calls besides place_piece / remove_piece / move_piece:
   # logging a step that changes no piece, and moving the turn on. Defined among the privates above.
   # The Aftermath (goals, tile pickup and forfeit) stays private: only the board mutation methods
-  # run it. Families is the exception: it is decided by the mandatory builds as a whole.
-  public :record_move, :advance_silo, :reset_to_mandatory, :lock_terrain!, :check_families_goal
+  # run it. Goals decided by the mandatory builds as a whole are the exception.
+  public :record_move, :advance_silo, :reset_to_mandatory, :lock_terrain!, :goals_after_mandatory_builds
 end
