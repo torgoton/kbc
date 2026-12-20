@@ -54,4 +54,23 @@ class GameTablesTest < ApplicationSystemTestCase
     assert_selector "#game-area"
     assert_equal true, page.evaluate_script("typeof Turbo.StreamActions.play_sound === 'function'")
   end
+
+  test "cues replayed in the burst after the browser wakes are dropped, later ones play" do
+    sign_in(email_address: "chris@example.com")
+    visit game_path(games(:game2player))
+    assert_selector "#game-area"
+
+    page.execute_script(<<~JS)
+      window.cuesPlayed = []
+      window.SoundManager.play = (key) => window.cuesPlayed.push(key)
+      window.cue = () => Turbo.StreamActions.play_sound.call({ getAttribute: () => "chat" })
+      document.dispatchEvent(new Event("visibilitychange"))
+      window.cue()
+    JS
+    assert_equal [], page.evaluate_script("window.cuesPlayed")
+
+    sleep 2.2
+    page.execute_script("window.cue()")
+    assert_equal [ "chat" ], page.evaluate_script("window.cuesPlayed")
+  end
 end
