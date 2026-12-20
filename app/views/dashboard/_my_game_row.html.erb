@@ -11,7 +11,7 @@
   <% end %>
   <%= link_to game_path(game) do %>
     <span>
-      Game <%= game.id %> with <%= rated_list(game) %> &mdash; <%= game.turn_state(local_assigns[:engine] || TurnEngine.new(game)) %>
+      Game <%= game.id %> with <%= rated_list(game) %> &mdash; <%= game.turn_state(local_assigns[:view] || GameView.new(game)) %>
       <% if game.speed_label %>
         <span class="speed-badge"><%= game.speed_label %></span>
       <% end %>

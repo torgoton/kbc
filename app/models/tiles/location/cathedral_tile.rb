@@ -8,7 +8,7 @@ module Tiles
 
       def activation = :special
 
-      def activation_choices(engine:, player:)
+      def activation_choices(view:, player:)
         count = player.cathedral_count
         [ { label: "Add 1 to Count", mode: "add" },
           { label: "Build (#{count} left)", mode: "build", disabled: count.zero? } ]

@@ -29,7 +29,7 @@
     <% end %>
     <div class="player-area">
       <%= content_tag :div, id: "game_player_#{player.id}" do %>
-        <%= render partial: "games/game_player", locals: { game:, player:, n:, is_me:, engine:, scores: } %>
+        <%= render partial: "games/game_player", locals: { game:, player:, n:, is_me:, view:, scores: } %>
       <% end %>
     </div>
   <% end %>

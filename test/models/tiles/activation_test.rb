@@ -115,12 +115,12 @@ class TileActivationTest < ActiveSupport::TestCase
     game = scenario.game
     game.instantiate
     player = game.current_player
-    engine = TurnEngine.new(game)
+    view = GameView.new(game)
 
-    choices = Tiles::Location::CathedralTile.new(0).activation_choices(engine:, player:)
+    choices = Tiles::Location::CathedralTile.new(0).activation_choices(view:, player:)
 
     assert_equal %w[add build], choices.map { |choice| choice[:mode] }
     assert_equal [ false, true ], choices.map { |choice| !!choice[:disabled] }
-    assert_empty Tiles::Nomad::OutpostTile.new(0).activation_choices(engine:, player:)
+    assert_empty Tiles::Nomad::OutpostTile.new(0).activation_choices(view:, player:)
   end
 end

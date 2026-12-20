@@ -1,20 +1,20 @@
 <% my_turn = local_assigns.fetch(:my_turn, false) %>
 <% my_player = local_assigns[:my_player] %>
 <span id="my-turn-flag" data-my-turn="<%= my_turn %>" hidden></span>
-<% if my_turn && engine.canoe_confirmation? %>
+<% if my_turn && view.canoe_confirmation? %>
   <%= button_to "Confirm", confirm_canoe_game_path(game) %>
-<% elsif my_turn && engine.canoe_reaction? %>
+<% elsif my_turn && view.canoe_reaction? %>
   <%= button_to "Skip Canoe", skip_canoe_game_path(game) %>
-<% elsif my_turn && engine.silo_prompt? %>
+<% elsif my_turn && view.silo_prompt? %>
   <% %w[build move skip].each do |mode| %>
     <%= button_to mode.capitalize, silo_choice_game_path(game, mode:) %>
   <% end %>
-<% elsif my_turn && engine.tile_action_endable? %>
+<% elsif my_turn && view.tile_action_endable? %>
   <%= button_to "End action", end_tile_action_game_path(game) %>
-<% elsif my_turn && engine.turn_endable? %>
+<% elsif my_turn && view.turn_endable? %>
   <%# my_player, not Current.user: this partial is also rendered by broadcasts %>
   <% setting = my_player&.player&.confirm_end_turn %>
-  <% unspent = %w[unspent always].include?(setting) ? engine.unspent_tile_count : 0 %>
+  <% unspent = %w[unspent always].include?(setting) ? view.unspent_tile_count : 0 %>
   <% message = if unspent.positive?
        "End turn with #{pluralize(unspent, "unspent tile")}?"
      elsif setting == "always"

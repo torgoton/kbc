@@ -6,8 +6,8 @@ module Tiles
 
       def activation = :special
 
-      def activation_choices(engine:, player:)
-        engine.spy_entries(player).map { |entry| { label: entry[:label], copy: entry[:klass], mode: entry[:mode], via: entry[:via] } }
+      def activation_choices(view:, player:)
+        view.spy_entries(player).map { |entry| { label: entry[:label], copy: entry[:klass], mode: entry[:mode], via: entry[:via] } }
       end
       def spy_network_tile? = true
 

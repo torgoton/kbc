@@ -8,12 +8,6 @@ class TurnEngine
     @emptied = []
   end
 
-  # An engine for rendering one view of the game. It remembers which tiles are usable, which is
-  # costly and asked by every panel. Never play moves with it: the answers go stale.
-  def self.for_display(game)
-    new(game).tap { |engine| engine.instance_variable_set(:@activatable, {}) }
-  end
-
   def click(coordinate)
     return resolve_plateau(coordinate) if plateau_pending?
     before = @game.board_contents.settlements_for(@game.current_player.order)
@@ -474,8 +468,7 @@ class TurnEngine
 
   def tile_activatable?(tile)
     return false if tile["used"]
-    return tile_actionable?(tile) unless @activatable
-    @activatable.fetch(tile) { @activatable[tile] = tile_actionable?(tile) }
+    tile_actionable?(tile)
   end
 
   # Everything about a tile being usable this turn except whether it is already used, which

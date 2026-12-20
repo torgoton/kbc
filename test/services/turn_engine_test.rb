@@ -10,18 +10,6 @@ class TurnEngineTest < ActiveSupport::TestCase
     @engine = TurnEngine.new(@game)
   end
 
-  test "a display engine works out each tile once and agrees with a playing engine" do
-    tiles = %w[OasisTile FarmTile PaddockTile].map { |klass| { "klass" => klass, "from" => "[2, 7]", "used" => false } }
-    @game.current_player.update!(tiles:)
-    display = TurnEngine.for_display(@game)
-    calls = 0
-    display.define_singleton_method(:tile_actionable?) { |tile| calls += 1; super(tile) }
-
-    3.times { tiles.each { |t| assert_equal @engine.tile_activatable?(t), display.tile_activatable?(t) } }
-    assert_equal @engine.turn_state, display.turn_state
-    assert_equal 3, calls
-  end
-
   test "a playing engine notices when a tile stops being usable" do
     tile = { "klass" => "OasisTile", "from" => "[2, 7]", "used" => false }
     @game.current_player.update!(tiles: [ tile ])

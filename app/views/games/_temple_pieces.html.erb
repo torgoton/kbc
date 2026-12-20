@@ -3,7 +3,7 @@
 <% color = player_color(player.order) %>
 <% owed = player.owed_temple_pieces.tally %>
 <% aside = player.temple_pieces("set_aside").tally %>
-<% pickable = is_me && my_turn && engine.temple_piece_choices.size > 1 %>
+<% pickable = is_me && my_turn && view.temple_piece_choices.size > 1 %>
 <% next_piece = player.next_temple_piece(game.mandatory_count) if pickable %>
 <% if owed.any? %>
   <span class="temple-pieces owed" title="Owed from Temple: built in the mandatory action">
