@@ -282,9 +282,7 @@ class TurnPhase::MandatoryBuildPhase < TurnPhase
     end
 
     game.clamp_mandatory_to_supply!(game_player)
-    builds = game.turn_phase.builds || []
-    # Swamp (2 settlements) cannot score Families, even with a Temple piece making a 3rd build.
-    engine.check_families_goal(game_player) if builds.size >= 3 && game.turn_phase.chosen_terrain != "B"
+    engine.goals_after_mandatory_builds(game_player)
   end
 
   def with_outpost_active
