@@ -21,6 +21,11 @@
        "End your turn?"
      end %>
   <%= button_to "End turn", end_turn_game_path(game), data: { turbo_confirm: message } %>
+<% elsif !my_turn && my_player %>
+  <% next_game = Game.next_game_for_user(my_player.user) %>
+  <% if next_game %>
+    <%= button_to "Next Game", game_path(next_game) %>
+  <% end %>
 <% end %>
 <% if my_player && game.potential_claimant?(my_player.player) %>
   <div data-controller="claim-victory"<%= " hidden" unless game.claimable_by?(my_player.player) %>>

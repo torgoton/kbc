@@ -132,6 +132,14 @@ class Game < ApplicationRecord
     options.merge("speed" => speed == "realtime" || SPEEDS.key?(speed) ? speed : "", "decree" => options["decree"].to_s)
   end
 
+  def self.next_game_for_user(user)
+    joins("INNER JOIN game_players ON games.current_player_id = game_players.id")
+      .where(state: "playing")
+      .where("game_players.user_id = ?", user.id)
+      .order("games.id")
+      .first
+  end
+
   has_many :game_players, dependent: :destroy
   has_many :players, through: :game_players, dependent: :delete_all
   has_many :moves, dependent: :destroy
