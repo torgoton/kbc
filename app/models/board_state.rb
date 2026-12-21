@@ -38,6 +38,9 @@ class BoardState
 
   def occupied = @cells.keys
 
+  # The raw state of one cell (nil when empty), as it is stored.
+  def cell(row, col) = @cells[[ row, col ]]
+
   # The main map and the Island are separate boards: from a hex, `from` is a row in the board
   # being walked, and a step that crosses to the other board is out of bounds.
   def in_bounds?(row, col, from: row)
@@ -143,6 +146,11 @@ class BoardState
 
   def warrior_blocked?(row, col)
     neighbors(row, col).any? { |nr, nc| warrior_at?(nr, nc) }
+  end
+
+  # Every hex warrior_blocked? answers true for, worked out once for a whole board.
+  def warrior_blocked_hexes
+    @cells.keys.select { |row, col| warrior_at?(row, col) }.flat_map { |row, col| neighbors(row, col) }.to_set
   end
 
   def available_for_building?(row, col)
