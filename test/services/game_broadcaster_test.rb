@@ -40,6 +40,31 @@ class GameBroadcasterTest < ActiveSupport::TestCase
     assert_equal "/games/#{lowest.id}", paula_sent.first.at_css("template form")["action"]
   end
 
+  test "a move within a turn redraws only the current player's end-turn area" do
+    game = Game.find(games(:game2player).id)
+    game.update!(mandatory_count: 1)
+
+    GameBroadcaster.new(game).game_update
+
+    end_turn_targets = ->(gp) {
+      capture_turbo_stream_broadcasts("game_player_#{gp.id}_private").count { |e| e["target"] == "end-turn-area" }
+    }
+    assert_equal 1, end_turn_targets.(game_players(:chris))
+    assert_equal 0, end_turn_targets.(game_players(:paula))
+  end
+
+  test "when the turn passes every player's end-turn area is redrawn" do
+    game = Game.find(games(:game2player).id)
+    game.update!(current_player: game_players(:paula))
+
+    GameBroadcaster.new(game).game_update
+
+    [ game_players(:chris), game_players(:paula) ].each do |gp|
+      targets = capture_turbo_stream_broadcasts("game_player_#{gp.id}_private").map { |e| e["target"] }
+      assert_includes targets, "end-turn-area", gp.player.handle
+    end
+  end
+
   test "game_update leaves Next Game alone when the turn has not passed" do
     game = Game.find(games(:game2player).id)
     game.update!(mandatory_count: 1)

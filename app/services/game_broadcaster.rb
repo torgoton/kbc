@@ -41,6 +41,8 @@ class GameBroadcaster
         html = viewer == displayed ? player_panel(viewer, is_me: true, view:, scores:) : masked[displayed.id]
         update("game_player_#{viewer.id}_private", "game_player_#{displayed.id}", html:)
       end
+      # Off your turn this area holds Next Game and Claim victory, which change only when the turn passes.
+      next unless viewer == game.current_player || game.my_games_stale
       update("game_player_#{viewer.id}_private", "end-turn-area", partial: "games/end_turn",
         locals: { game:, view:, my_turn: viewer == game.current_player, my_player: viewer })
     end
