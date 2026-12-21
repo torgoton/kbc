@@ -23,7 +23,7 @@
               <div class="no-hex"></div>
             <% else %>
               <% terrain = ch.downcase %>
-              <%= render "games/hex", game:, board_row:, board_col:, terrain:, top_row: r.zero?, side: "right",
+              <%= board_hex game:, board_row:, board_col:, terrain:, top_row: r.zero?, side: "right",
                     silver_css: (island.silver_hex_css_class(board_row, board_col) if terrain == "s"),
                     silver_desc: (island.silver_hex_description(board_row, board_col) if terrain == "s") %>
             <% end %>

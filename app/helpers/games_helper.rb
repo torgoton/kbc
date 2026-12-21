@@ -5,6 +5,42 @@ module GamesHelper
     PLAYER_COLORS[order] || "#888888"
   end
 
+  MEEPLE_TILES = %w[BarracksTile LighthouseTile WagonTile].freeze
+  # ponytail: one memo for the process, emptied whole when it outgrows the limit (~400 hexes a game,
+  # a few hundred bytes each); an LRU if games outgrow it.
+  HEX_MEMO = Concurrent::Map.new
+  HEX_MEMO_LIMIT = 20_000
+
+  # One hex of the board. The partial reads only the locals worked out here, so with caching on
+  # (production; `bin/rails dev:cache` in development) its HTML is remembered by them and the
+  # partial runs again only for a hex whose locals changed. With caching on in development, restart
+  # the server after editing the hex partial: the memo outlives template reloads.
+  def board_hex(game:, board_row:, board_col:, **locals)
+    hex = [ board_row, board_col ]
+    content = game.board.content_at(board_row, board_col)
+    locals = locals.merge(board_row:, board_col:,
+      blocked: !%w[l s].include?(locals[:terrain]) && warrior_blocked_hexes(game).include?(hex),
+      volcano: game.volcano_hex == hex,
+      ferry: game.ferry_hex == hex,
+      cave: game.cave_hexes&.include?(hex) || false,
+      show_popup: content.is_a?(Settlement) && (content.warrior? || content.ship? || content.wagon?) &&
+        MEEPLE_TILES.include?(game.active_klass) && content.player == game.current_player&.order)
+    draw = -> { render("games/hex", game:, content:, **locals) }
+    return draw.call unless controller.perform_caching
+
+    # The cell's raw state stands for content, which is built from it alone.
+    key = [ game.id, game.board_contents.cell(board_row, board_col).to_a, locals ]
+    HEX_MEMO.fetch(key) do
+      HEX_MEMO.clear if HEX_MEMO.size >= HEX_MEMO_LIMIT
+      HEX_MEMO[key] = draw.call.freeze
+    end
+  end
+
+  # Asked once per page or broadcast: the board doesn't change while it is drawn.
+  def warrior_blocked_hexes(game)
+    (@warrior_blocked_hexes ||= {})[game.id] ||= game.board_contents.warrior_blocked_hexes
+  end
+
   SPARK_W = 200
   SPARK_H = 50
   SPARK_PAD = 2

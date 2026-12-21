@@ -5,12 +5,18 @@ require "application_system_test_case"
 # as its players.
 class BoardMutationSystemTest < ApplicationSystemTestCase
   # A cache that keeps what was sent, so after the first board the page gets only the changed hexes
-  # (the test environment's null store would send the whole board every time).
+  # (the test environment's null store would send the whole board every time); and caching on, so
+  # hexes are drawn from the memo as in production.
   setup do
     @cache = Rails.cache
+    @caching = ActionController::Base.perform_caching
     Rails.cache = ActiveSupport::Cache::MemoryStore.new
+    ActionController::Base.perform_caching = true
   end
-  teardown { Rails.cache = @cache }
+  teardown do
+    Rails.cache = @cache
+    ActionController::Base.perform_caching = @caching
+  end
 
   def play_as(scenario, order)
     @game = scenario.game
