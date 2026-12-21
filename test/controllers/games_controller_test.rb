@@ -1493,6 +1493,29 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "select#game_speed option[selected][value=realtime]"
   end
+
+  test "waiting on another player offers Next Game, a GET to the game where it is my turn" do
+    get game_url(games(:paula_turn_game))
+
+    assert_select "#next-game" do
+      assert_select "form[method=get][action=?]", game_path(games(:game2player)) do
+        assert_select "button", text: "Next Game"
+      end
+    end
+  end
+
+  test "a player's game page listens for their Next Game updates" do
+    get game_url(games(:paula_turn_game))
+
+    stream = Turbo::StreamsChannel.signed_stream_name("user_#{users(:chris).id}_next_game")
+    assert_select "turbo-cable-stream-source[signed-stream-name=?]", stream
+  end
+
+  test "on my own turn there is no Next Game" do
+    get game_url(games(:game2player))
+
+    assert_select "#next-game", count: 0
+  end
 end
 
 class GamesControllerUnauthenticatedTest < ActionDispatch::IntegrationTest

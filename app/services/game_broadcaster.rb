@@ -51,6 +51,7 @@ class GameBroadcaster
     masked.each { |id, html| update("game_player_#{id}", "game_player_#{id}", html:) }
 
     # A move within a turn changes no dashboard list; the turn passing or the game starting or ending does.
+    next_games if game.my_games_stale
     case game.my_games_stale
     when :list then my_games
     when :row then my_game_row(view)
@@ -155,6 +156,14 @@ class GameBroadcaster
       last = scanner.pos
     end
     [ hexes, rest << html.byteslice(last..) ]
+  end
+
+  # Each player's Next Game button, on whichever of their other games they have open.
+  def next_games
+    @game.game_players.each do |gp|
+      update("user_#{gp.user_id}_next_game", "next-game", partial: "games/next_game",
+        locals: { next_game: Game.next_game_for_user(gp.player) })
+    end
   end
 
   def update(stream, target, **rendering)
