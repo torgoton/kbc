@@ -22,16 +22,17 @@ class GameBroadcastGoldenTest < ActiveSupport::TestCase
     got = sent(2)
     assert_equal PUBLIC, got["game_G"]
     assert_equal %w[game_player_P0 game_player_P1 end-turn-area], got["game_player_P0_private"]
-    assert_equal %w[game_player_P0 game_player_P1 end-turn-area], got["game_player_P1_private"]
+    assert_equal %w[game_player_P0 game_player_P1], got["game_player_P1_private"]
     assert_equal %w[game_player_P0], got["game_player_P0"]
     assert_equal %w[game_player_P1], got["game_player_P1"]
   end
 
-  test "four players: 5 public + 4 x (4 panels + end turn) + 4 observer panels" do
+  test "four players: 5 public + 4 x 4 panels + the current player's end turn + 4 observer panels" do
     got = sent(4)
     assert_equal PUBLIC, got["game_G"]
+    panels = %w[game_player_P0 game_player_P1 game_player_P2 game_player_P3]
     4.times do |i|
-      assert_equal %w[game_player_P0 game_player_P1 game_player_P2 game_player_P3 end-turn-area], got["game_player_P#{i}_private"]
+      assert_equal i.zero? ? panels + %w[end-turn-area] : panels, got["game_player_P#{i}_private"]
       assert_equal [ "game_player_P#{i}" ], got["game_player_P#{i}"]
     end
   end

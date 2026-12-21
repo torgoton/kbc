@@ -132,6 +132,10 @@ class Game < ApplicationRecord
     options.merge("speed" => speed == "realtime" || SPEEDS.key?(speed) ? speed : "", "decree" => options["decree"].to_s)
   end
 
+  def self.next_game_for_user(user)
+    playing.where(current_player: user.game_players).order(:id).first
+  end
+
   has_many :game_players, dependent: :destroy
   has_many :players, through: :game_players, dependent: :delete_all
   has_many :moves, dependent: :destroy

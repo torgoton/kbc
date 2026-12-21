@@ -25,6 +25,55 @@ class GameBroadcasterTest < ActiveSupport::TestCase
     end
   end
 
+  test "game_update points each player's open games at their next turn when the turn passes" do
+    game = Game.find(games(:game2player).id)
+    game.update!(current_player: game_players(:paula))
+
+    GameBroadcaster.new(game).game_update
+
+    chris_sent = capture_turbo_stream_broadcasts("user_#{users(:chris).id}_next_game")
+    assert_equal [ [ "update", "next-game" ] ], chris_sent.map { |e| [ e["action"], e["target"] ] }
+    assert_empty chris_sent.first.css("template form"), "Chris has no turn anywhere now"
+
+    paula_sent = capture_turbo_stream_broadcasts("user_#{users(:paula).id}_next_game")
+    lowest = [ game, games(:paula_turn_game), games(:paula_jules_game) ].min_by(&:id)
+    assert_equal "/games/#{lowest.id}", paula_sent.first.at_css("template form")["action"]
+  end
+
+  test "a move within a turn redraws only the current player's end-turn area" do
+    game = Game.find(games(:game2player).id)
+    game.update!(mandatory_count: 1)
+
+    GameBroadcaster.new(game).game_update
+
+    end_turn_targets = ->(gp) {
+      capture_turbo_stream_broadcasts("game_player_#{gp.id}_private").count { |e| e["target"] == "end-turn-area" }
+    }
+    assert_equal 1, end_turn_targets.(game_players(:chris))
+    assert_equal 0, end_turn_targets.(game_players(:paula))
+  end
+
+  test "when the turn passes every player's end-turn area is redrawn" do
+    game = Game.find(games(:game2player).id)
+    game.update!(current_player: game_players(:paula))
+
+    GameBroadcaster.new(game).game_update
+
+    [ game_players(:chris), game_players(:paula) ].each do |gp|
+      targets = capture_turbo_stream_broadcasts("game_player_#{gp.id}_private").map { |e| e["target"] }
+      assert_includes targets, "end-turn-area", gp.player.handle
+    end
+  end
+
+  test "game_update leaves Next Game alone when the turn has not passed" do
+    game = Game.find(games(:game2player).id)
+    game.update!(mandatory_count: 1)
+
+    GameBroadcaster.new(game).game_update
+
+    assert_no_turbo_stream_broadcasts("user_#{users(:chris).id}_next_game")
+  end
+
   test "game_update replaces just this game's dashboard row when the turn passes" do
     game = Game.find(games(:game2player).id)
     game.update!(current_player: game_players(:paula))

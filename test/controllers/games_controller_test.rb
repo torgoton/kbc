@@ -715,6 +715,19 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_not joined.reversible
   end
 
+  test "POST join refreshes both players' Next Game, since the game starts on one of their turns" do
+    game = Game.create!(state: "waiting")
+    game.add_player(users(:chris))
+
+    post session_url, params: { email_address: "paula@example.com", password: "password" }
+    post join_game_url(game)
+
+    [ users(:chris), users(:paula) ].each do |user|
+      sent = capture_turbo_stream_broadcasts("user_#{user.id}_next_game")
+      assert_equal [ [ "update", "next-game" ] ], sent.map { |e| [ e["action"], e["target"] ] }, user.handle
+    end
+  end
+
   test "POST join starts a timed game without stamping anyone's clock_started_at" do
     game = Game.create!(state: "waiting", speed: "blitz")
     game.add_player(users(:chris))
@@ -1492,6 +1505,29 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     get new_game_url(rematch: game.id)
 
     assert_select "select#game_speed option[selected][value=realtime]"
+  end
+
+  test "waiting on another player offers Next Game, a GET to the game where it is my turn" do
+    get game_url(games(:paula_turn_game))
+
+    assert_select "#next-game" do
+      assert_select "form[method=get][action=?]", game_path(games(:game2player)) do
+        assert_select "button", text: "Next Game"
+      end
+    end
+  end
+
+  test "a player's game page listens for their Next Game updates" do
+    get game_url(games(:paula_turn_game))
+
+    stream = Turbo::StreamsChannel.signed_stream_name("user_#{users(:chris).id}_next_game")
+    assert_select "turbo-cable-stream-source[signed-stream-name=?]", stream
+  end
+
+  test "on my own turn there is no Next Game" do
+    get game_url(games(:game2player))
+
+    assert_select "#next-game", count: 0
   end
 end
 

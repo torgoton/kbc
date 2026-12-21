@@ -41,6 +41,8 @@ class GameBroadcaster
         html = viewer == displayed ? player_panel(viewer, is_me: true, view:, scores:) : masked[displayed.id]
         update("game_player_#{viewer.id}_private", "game_player_#{displayed.id}", html:)
       end
+      # Off your turn this area holds Next Game and Claim victory, which change only when the turn passes.
+      next unless viewer == game.current_player || game.my_games_stale
       update("game_player_#{viewer.id}_private", "end-turn-area", partial: "games/end_turn",
         locals: { game:, view:, my_turn: viewer == game.current_player, my_player: viewer })
     end
@@ -51,6 +53,7 @@ class GameBroadcaster
     masked.each { |id, html| update("game_player_#{id}", "game_player_#{id}", html:) }
 
     # A move within a turn changes no dashboard list; the turn passing or the game starting or ending does.
+    next_games if game.my_games_stale
     case game.my_games_stale
     when :list then my_games
     when :row then my_game_row(view)
@@ -79,6 +82,14 @@ class GameBroadcaster
       Turbo::StreamsChannel.broadcast_replace_to("user_#{gp.user_id}",
         target: ActionView::RecordIdentifier.dom_id(@game, :dashboard_row),
         partial: "dashboard/my_game_row", locals: { game: @game, viewer: gp.player, view: })
+    end
+  end
+
+  # Each player's Next Game button, on whichever of their other games they have open.
+  def next_games
+    @game.game_players.each do |gp|
+      update("user_#{gp.user_id}_next_game", "next-game", partial: "games/next_game",
+        locals: { next_game: Game.next_game_for_user(gp.player) })
     end
   end
 
