@@ -133,11 +133,7 @@ class Game < ApplicationRecord
   end
 
   def self.next_game_for_user(user)
-    joins("INNER JOIN game_players ON games.current_player_id = game_players.id")
-      .where(state: "playing")
-      .where("game_players.user_id = ?", user.id)
-      .order("games.id")
-      .first
+    playing.where(current_player: user.game_players).order(:id).first
   end
 
   has_many :game_players, dependent: :destroy

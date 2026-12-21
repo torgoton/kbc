@@ -715,6 +715,19 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_not joined.reversible
   end
 
+  test "POST join refreshes both players' Next Game, since the game starts on one of their turns" do
+    game = Game.create!(state: "waiting")
+    game.add_player(users(:chris))
+
+    post session_url, params: { email_address: "paula@example.com", password: "password" }
+    post join_game_url(game)
+
+    [ users(:chris), users(:paula) ].each do |user|
+      sent = capture_turbo_stream_broadcasts("user_#{user.id}_next_game")
+      assert_equal [ [ "update", "next-game" ] ], sent.map { |e| [ e["action"], e["target"] ] }, user.handle
+    end
+  end
+
   test "POST join starts a timed game without stamping anyone's clock_started_at" do
     game = Game.create!(state: "waiting", speed: "blitz")
     game.add_player(users(:chris))

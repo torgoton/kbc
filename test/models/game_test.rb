@@ -1682,4 +1682,21 @@ class GameTest < ActiveSupport::TestCase
 
     assert_equal({ "0" => 4, "1" => 7 }, game.score_history.last)
   end
+
+  test "next_game_for_user is the lowest-id game where it is their turn" do
+    lowest = [ games(:paula_turn_game), games(:paula_jules_game) ].min_by(&:id)
+
+    assert_equal lowest, Game.next_game_for_user(users(:paula))
+  end
+
+  test "next_game_for_user is nil when it is their turn nowhere" do
+    assert_nil Game.next_game_for_user(users(:jules))
+  end
+
+  test "next_game_for_user skips a finished game left on their turn" do
+    games(:completed_game).update!(current_player: game_players(:chris_in_completed_game))
+    games(:game2player).update!(current_player: game_players(:paula))
+
+    assert_nil Game.next_game_for_user(users(:chris))
+  end
 end

@@ -85,6 +85,14 @@ class GameBroadcaster
     end
   end
 
+  # Each player's Next Game button, on whichever of their other games they have open.
+  def next_games
+    @game.game_players.each do |gp|
+      update("user_#{gp.user_id}_next_game", "next-game", partial: "games/next_game",
+        locals: { next_game: Game.next_game_for_user(gp.player) })
+    end
+  end
+
   # Every dashboard list, for every user: for when a table opens, fills or goes away, or a game ends.
   def dashboard
     my_games
@@ -158,14 +166,6 @@ class GameBroadcaster
       last = scanner.pos
     end
     [ hexes, rest << html.byteslice(last..) ]
-  end
-
-  # Each player's Next Game button, on whichever of their other games they have open.
-  def next_games
-    @game.game_players.each do |gp|
-      update("user_#{gp.user_id}_next_game", "next-game", partial: "games/next_game",
-        locals: { next_game: Game.next_game_for_user(gp.player) })
-    end
   end
 
   def update(stream, target, **rendering)
