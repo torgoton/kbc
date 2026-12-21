@@ -1,0 +1,48 @@
+<%# What to play: Random, a preset or Custom. Locals: setup (see GameSetup; nil = Random). %>
+<% presets = GamePreset.order(:name).pluck(:name, :id) %>
+<% choice = setup && (presets.to_h[setup["name"]] || "custom") %>
+<% setup ||= GameSetup.clean(name: GameSetup::CUSTOM) %>
+<div data-controller="setup" data-action="change->setup#change" data-setup-preview-url-value="<%= preview_games_path %>">
+  <label for="game_setup_choice">Setup</label>
+  <%= select_tag "game[setup][choice]",
+        options_for_select([ [ "Random", "" ], *presets, [ GameSetup::CUSTOM, "custom" ] ], choice),
+        id: "game_setup_choice", data: { setup_target: "choice" } %>
+
+  <%= tag.fieldset class: "setup-custom", hidden: choice != "custom", disabled: choice != "custom", data: { setup_target: "custom" } do %>
+    <legend>Custom setup</legend>
+    <p><small>Random boards and goals come from the expansions checked above. Anything can be picked by hand.</small></p>
+    <div class="setup-boards">
+      <% [ "Top left", "Top right", "Bottom left", "Bottom right" ].each_with_index do |place, i| %>
+        <% id, rotated = setup["boards"][i] %>
+        <div>
+          <label><%= place %>
+            <%= select_tag "game[setup][boards][#{i}][id]", grouped_options_for_select(board_choices, id),
+                  include_blank: "Random", id: "game_setup_board_#{i}", data: { setup_target: "pick", group: "boards" } %></label>
+          <label><%= check_box_tag "game[setup][boards][#{i}][rotated]", "1", rotated == 1, id: "game_setup_rotated_#{i}",
+                       "aria-label": "Rotate #{place.downcase} board" %> Rotate</label>
+        </div>
+      <% end %>
+    </div>
+    <div class="setup-goals">
+      <% setup["goals"].each_with_index do |goal, i| %>
+        <label>Goal <%= i + 1 %>
+          <%= select_tag "game[setup][goals][]", grouped_options_for_select(goal_choices, goal),
+                include_blank: "Random", id: "game_setup_goal_#{i}", data: { setup_target: "pick", group: "goals" } %></label>
+      <% end %>
+    </div>
+    <label for="game_setup_task_mode">Tasks</label>
+    <%= select_tag "game[setup][task_mode]",
+          options_for_select([ [ "Standard: 1 per Crossroads board", "standard" ], [ "Choose", "choose" ] ], setup["tasks"] ? "choose" : "standard"),
+          id: "game_setup_task_mode", data: { setup_target: "taskMode" } %>
+    <%= tag.fieldset class: "setup-tasks", hidden: setup["tasks"].nil?, disabled: setup["tasks"].nil?, data: { setup_target: "taskSlots" } do %>
+      <% GameSetup::TASK_SLOTS.times do |i| %>
+        <label>Task <%= i + 1 %>
+          <%= select_tag "game[setup][tasks][]",
+                options_for_select([ [ "Random", GameSetup::RANDOM ] ] + Game::TASKS.map { |t| [ t.titleize, t ] }, setup["tasks"]&.at(i)),
+                include_blank: "None", id: "game_setup_task_#{i}", data: { setup_target: "pick", group: "tasks" } %></label>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <%= render "games/setup_preview", setup: (setup if choice) %>
+</div>

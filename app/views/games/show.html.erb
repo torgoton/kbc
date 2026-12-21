@@ -1,4 +1,4 @@
-<% content_for :title, "KBC Game #{game.id}" %>
+<% content_for :title, "KBC #{game.title}" %>
 <% content_for :body_class, "game-page" %>
 <%= turbo_stream_from "game_#{game.id}" %>
 <%= turbo_stream_from "user_#{my_player.user_id}_next_game" if my_player %>

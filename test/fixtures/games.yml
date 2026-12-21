@@ -17,6 +17,7 @@
 #  interrupts        :json             not null
 #  mandatory_count   :integer
 #  move_count        :integer
+#  name              :string
 #  options           :json             not null
 #  realtime          :boolean          default(FALSE), not null
 #  removed_terrain   :string

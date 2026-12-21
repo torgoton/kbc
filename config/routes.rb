@@ -71,6 +71,7 @@ Rails.application.routes.draw do
   end
 
   resources :games do
+    get :preview, on: :collection
     member do
       post :join
       post :decline

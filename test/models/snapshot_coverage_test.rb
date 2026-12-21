@@ -9,7 +9,7 @@ class SnapshotCoverageTest < ActiveSupport::TestCase
     "id" => "identity", "created_at" => "bookkeeping", "updated_at" => "bookkeeping",
     "boards" => "set at start", "decree" => "set at start", "goals" => "set at start", "tasks" => "set at start",
     "options" => "set at start", "realtime" => "set at start", "speed" => "set at start",
-    "removed_terrain" => "set at start", "invited_user_id" => "set before start",
+    "removed_terrain" => "set at start", "invited_user_id" => "set before start", "name" => "set before start",
     "state" => "lifecycle", "completed_at" => "lifecycle", "scores" => "end of game only",
     "turn_started_at" => "the clock does not rewind"
   }.freeze

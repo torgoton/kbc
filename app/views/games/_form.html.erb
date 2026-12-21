@@ -11,7 +11,14 @@
     </div>
   <% end %>
 
+  <div>
+    <%= form.label :name, "Name (optional)" %>
+    <%= form.text_field :name, maxlength: Game::NAME_LIMIT, autocomplete: "off" %>
+  </div>
+
   <%= render "games/option_fields", defaults: defaults, limit_realtime: true %>
+
+  <%= render "games/setup_fields", setup: game.setup %>
 
   <div>
     <label for="game_invited_user_id">Invite a player</label>

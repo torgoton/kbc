@@ -37,7 +37,7 @@
             <td><%= label %></td>
             <% if record %>
               <td><%= record_value(key, record[:value]) %></td>
-              <td><%= link_to "Game #{record[:game].id}: #{record[:game].player_handles}", game_path(record[:game]) %></td>
+              <td><%= link_to "#{record[:game].title}: #{record[:game].player_handles}", game_path(record[:game]) %></td>
             <% else %>
               <td colspan="2">&mdash;</td>
             <% end %>

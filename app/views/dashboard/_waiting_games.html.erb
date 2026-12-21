@@ -5,7 +5,7 @@
       <tr>
         <td><%= button_to "Join", join_game_path(game) %></td>
         <td>
-          Game <%= game.id %>:
+          <%= game.title %>:
           <%= rated_list(game) %>
           <% if game.speed_label %>
             <span class="speed-badge"><%= game.speed_label %></span>

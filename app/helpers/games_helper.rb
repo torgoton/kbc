@@ -5,6 +5,14 @@ module GamesHelper
     PLAYER_COLORS[order] || "#888888"
   end
 
+  # Boards and goals to pick from, grouped by the expansion they come from.
+  def board_choices = by_expansion(Game::BOARD_IDS) { |id| [ Boards::BoardSection.label(id), id ] }
+  def goal_choices = by_expansion(Game::GOALS_BY_EXPANSION) { |goal| [ goal.titleize, goal ] }
+
+  def by_expansion(choices, &option)
+    choices.map { |key, items| [ Game::EXPANSIONS.dig(key, :label) || "Base game", items.map(&option) ] }
+  end
+
   MEEPLE_TILES = %w[BarracksTile LighthouseTile WagonTile].freeze
   # ponytail: one memo for the process, emptied whole when it outgrows the limit (~400 hexes a game,
   # a few hundred bytes each); an LRU if games outgrow it.
