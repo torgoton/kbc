@@ -26,7 +26,7 @@ class GameBroadcaster
     # public stuff
     update("game_#{game.id}", "turn-state", partial: "games/turn_state", locals: { game:, view:, my_turn: false })
     update("game_#{game.id}", "common-resources", partial: "games/common_resources", locals: { game: })
-    update("game_#{game.id}", "board", partial: "games/board", locals: { game: }) unless skip_board
+    board(full: game.my_games_stale.present?) unless skip_board # the turn passed, or the game started or ended
     # the decree is drawn when the game starts
     update("game_#{game.id}", "island-control", partial: "games/island_tab", locals: { game: })
     update("game_#{game.id}", "log", partial: "games/log", locals: { game: })
@@ -110,6 +110,52 @@ class GameBroadcaster
   end
 
   private
+
+  HEX_START = /<div id="(map-cell-\d+-\d+)"/
+  DIV_TAG = %r{<div\b|</div>}
+
+  # The whole board, or, when the last board sent is known, just the hexes whose HTML changed since.
+  # What was sent is kept in the cache as digests; without them (a cold cache) the whole board goes out.
+  # So it does when anything outside the hexes changed, and when `full`, which repairs a page that
+  # missed a message.
+  # ponytail: one record of what was sent per game, so two broadcasts of one game racing could leave
+  # a hex stale until the next full board; a lock per game if they ever race.
+  def board(full:)
+    stream = "game_#{@game.id}"
+    html = ApplicationController.render(partial: "games/board", formats: [ :html ], locals: { game: @game })
+    hexes, rest = split_hexes(html)
+    digests = hexes.transform_values { Digest::MD5.hexdigest(it) }.merge("rest" => Digest::MD5.hexdigest(rest))
+    key = "board_digests/#{@game.id}"
+    sent = Rails.cache.read(key)
+
+    if full || sent.nil? || sent.keys != digests.keys || sent["rest"] != digests["rest"]
+      update(stream, "board", html:)
+    elsif (changed = hexes.reject { |id, _| sent[id] == digests[id] }).any?
+      Turbo::StreamsChannel.broadcast_stream_to(stream, content: changed.map { |id, hex|
+        Turbo::StreamsChannel.turbo_stream_action_tag(:replace, target: id, template: hex)
+      }.join)
+    end
+    Rails.cache.write(key, digests, expires_in: 1.day)
+  end
+
+  # The board's hexes by id, and the rest of its HTML. A hex runs from its opening div to the div
+  # that closes it. Positions are in bytes, as StringScanner counts.
+  def split_hexes(html)
+    scanner = StringScanner.new(html)
+    hexes = {}
+    rest = +""
+    last = 0
+    while scanner.skip_until(HEX_START)
+      id = scanner[1]
+      start = scanner.pos - scanner.matched_size
+      depth = 1
+      depth += (scanner.matched == "</div>" ? -1 : 1) while depth.positive? && scanner.skip_until(DIV_TAG)
+      rest << html.byteslice(last...start)
+      hexes[id] = html.byteslice(start...scanner.pos)
+      last = scanner.pos
+    end
+    [ hexes, rest << html.byteslice(last..) ]
+  end
 
   def update(stream, target, **rendering)
     Turbo::StreamsChannel.broadcast_update_to(stream, target:, **rendering)

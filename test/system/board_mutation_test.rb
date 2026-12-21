@@ -4,6 +4,14 @@ require "application_system_test_case"
 # frame and place_piece / remove_piece / move_piece. Games are set up with GameScenario and played
 # as its players.
 class BoardMutationSystemTest < ApplicationSystemTestCase
+  # A cache that keeps what was sent, so after the first board the page gets only the changed hexes
+  # (the test environment's null store would send the whole board every time).
+  setup do
+    @cache = Rails.cache
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
+  end
+  teardown { Rails.cache = @cache }
+
   def play_as(scenario, order)
     @game = scenario.game
     sign_in(email_address: "scenario-#{@game.id}-p#{order}@example.com")
