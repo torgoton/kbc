@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_000002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -90,6 +90,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
     t.index ["user_id"], name: "index_game_players_on_user_id"
   end
 
+  create_table "game_presets", force: :cascade do |t|
+    t.string "name", null: false
+    t.json "boards"
+    t.json "goals"
+    t.json "tasks"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_game_presets_on_name", unique: true
+  end
+
   create_table "games", force: :cascade do |t|
     t.json "board_contents"
     t.json "boards"
@@ -117,6 +127,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
     t.json "decree"
     t.boolean "realtime", default: false, null: false
     t.bigint "invited_user_id"
+    t.string "name"
     t.index ["current_player_id"], name: "index_games_on_current_player_id"
     t.index ["invited_user_id"], name: "index_games_on_invited_user_id"
   end

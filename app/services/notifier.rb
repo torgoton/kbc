@@ -22,7 +22,7 @@ module Notifier
     def invited(game)
       user = game.invited_user
       return unless user
-      push(user, "invited", title: "You're invited", body: "#{game.opener.handle} invited you to a game", path: paths.game_path(game))
+      push(user, "invited", title: "You're invited", body: "#{game.opener.handle} invited you to #{game.name ? "“#{game.name}”" : "a game"}", path: paths.game_path(game))
       # A Real Time table is only joinable while its owner waits, so an email would arrive too late.
       email(user, "invited", game_id: game.id) unless game.realtime?
     end

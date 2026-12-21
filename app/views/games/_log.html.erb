@@ -1,4 +1,5 @@
 <h1>Game Log</h1>
+<% if game.name %><h2><%= game.name %></h2><% end %>
 <%# pluck: a Move also carries a snapshot of the whole board, too heavy to load for every line %>
 <% orders = game.game_players.to_h { |gp| [ gp.id, gp.order ] } %>
 <% game.moves.order(created_at: :desc).pluck(:game_player_id, :message).each do |game_player_id, message| %>

@@ -96,7 +96,7 @@ module Boards
       @ferry_hex = game.ferry_hex
       @cave_hexes = game.cave_hexes
       game.boards.each do |section|
-        @map << BoardSection.new(section[0], section[1])
+        @map << (BoardSection.new(section[0], section[1]) if section[0]) # none for a preview's random quadrant
       end
       game.capitol_hexes&.each { |r, c| @map[2 * (r / 10) + c / 10].change_silver_hex(r % 10, c % 10, "Capitol") }
       # This fills in the in-memory content of the board from board_contents, which is the source of

@@ -2331,3 +2331,43 @@ section#log-chat {
         white-space: nowrap;
     }
 }
+
+/* A table's boards before the game starts: #board's layout at any width (hexes size in cqw). */
+.board-preview {
+    display: grid;
+    grid-template-columns: 28fr 28fr 1fr;
+    container-type: inline-size;
+    isolation: isolate; /* special hexes draw their rim at z-index -1 */
+    position: relative;
+    max-width: 700px;
+    padding-bottom: 1.31cqw;
+    --hex-row-height: 3.927cqw;
+}
+
+.board-preview .quadrant.left { grid-column: 1; }
+.board-preview .quadrant.right { grid-column: 2; }
+
+.random-quadrant {
+    position: absolute;
+    translate: -50% -50%;
+    opacity: 0.7;
+}
+.random-quadrant:is(.q0, .q2) { left: 25%; }
+.random-quadrant:is(.q1, .q3) { left: 74%; }
+.random-quadrant:is(.q0, .q1) { top: 25%; }
+.random-quadrant:is(.q2, .q3) { top: 75%; }
+
+.setup-boards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    max-width: 700px;
+}
+
+#game_name, .setup-custom select { max-width: 100%; box-sizing: border-box; }
+.setup-custom label { display: inline-block; max-width: 100%; margin-right: 1rem; }
+.setup-goals { margin: 0.5rem 0; }
+
+@media (max-width: 600px) {
+    .setup-boards { grid-template-columns: 1fr; }
+}

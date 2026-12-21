@@ -692,6 +692,11 @@ module Boards
     attr_accessor :content
     attr_reader :flipped, :id
 
+    # "12: Lighthouse / Foresters Lodge", for choosing a board.
+    def self.label(id)
+      "#{id}: #{SECTIONS.fetch(id)[:location_hexes].map { |h| h[:k].titleize }.uniq.join(" / ")}"
+    end
+
     def initialize(id, flipped)
       data = SECTIONS[id] || raise(ArgumentError, "Unknown board id: #{id}")
       @id = id

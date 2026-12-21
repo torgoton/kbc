@@ -15,6 +15,7 @@
 #  interrupts        :json             not null
 #  mandatory_count   :integer
 #  move_count        :integer
+#  name              :string
 #  options           :json             not null
 #  realtime          :boolean          default(FALSE), not null
 #  removed_terrain   :string
@@ -46,6 +47,7 @@ class Game < ApplicationRecord
   MARSHLANDS_CARDS = %w[CB DB FB GB TB].freeze
   MANDATORY_COUNT = 3
   SETTLEMENTS_PER_PLAYER = 40
+  NAME_LIMIT = 40
   SPEEDS = {
     "blitz" => { bank_ms: 300_000, increment_ms: 30_000 },
     "normal" => { bank_ms: 600_000, increment_ms: 60_000 }
@@ -147,6 +149,8 @@ class Game < ApplicationRecord
 
   validates :state, inclusion: { in: STATES }
   validates :speed, inclusion: { in: SPEEDS.keys }, allow_nil: true
+  validates :name, length: { maximum: NAME_LIMIT }
+  normalizes :name, with: ->(name) { name.squish.presence }
 
   attr_accessor :board
 
@@ -165,6 +169,26 @@ class Game < ApplicationRecord
   after_find do |_game|
     update(state: "waiting") unless state
   end
+
+  # An unsaved game with the setup's chosen boards and their location tiles, for drawing them.
+  def self.preview(setup)
+    new(boards: setup["boards"].map { |id, rotated| [ id, rotated ] }).tap(&:instantiate_preview)
+  end
+
+  def instantiate_preview
+    instantiate
+    state = BoardState.new
+    place_location_tiles(state)
+    self.board_contents = state
+    @board = nil # board was created before tiles were placed
+    instantiate
+  end
+
+  # How lists and pages call this game: its number, then the name its opener gave it.
+  def title = name ? "Game #{id} “#{name}”" : "Game #{id}"
+
+  # What the opener chose to play (see GameSetup); nil when everything is random.
+  def setup = options["setup"]
 
   def expansion?(name)
     options.fetch("expansions", []).include?(name)
@@ -453,14 +477,18 @@ class Game < ApplicationRecord
   # e.g. "Expansions: Nomads (Maybe Sword) · Decree: Ferry"
   def options_label
     decree_label = (RANDOM_DECREES[options["decree"]] || DECREES[options["decree"]])&.fetch(:label)
-    [ expansions_label, decree_label && "Decree: #{decree_label}" ].compact.join(" · ")
+    pool = setup ? expansions_label.sub("Expansions", "Random picks") : expansions_label
+    [ setup_name_label, pool, decree_label && "Decree: #{decree_label}" ].compact.join(" · ")
   end
+
+  def setup_name_label = setup && "Setup: #{setup["name"]}"
 
   # The dashboard line for a started game: what was actually drawn, not what the table chose.
   def setup_label
     tiles = moves.find_by(action: "populate_boards")&.payload&.fetch("tiles")
     tiles = Array(tiles).map { |t| t["klass"].delete_suffix("Tile").titleize }.uniq
     [
+      setup_name_label,
       "Tiles: #{tiles.join(', ')}",
       "Goals: #{Array(goals).map(&:titleize).join(', ')}",
       ("Tasks: #{tasks.map(&:titleize).join(', ')}" if tasks.present?),
@@ -710,11 +738,13 @@ class Game < ApplicationRecord
     else
       board_pool
     end
-    self.boards = pool.sample(4).map { |id| [ id, rand(2) ] }
+    slots = setup ? setup["boards"] : [ nil ] * 4
+    open_pool = pool - slots.compact.map(&:first)
+    draw = -> { ids = open_pool.shuffle; slots.map { |slot| slot || [ ids.shift, rand(2) ] } }
+    self.boards = draw.call
     required = Array(options[:include_boards]) + (self.options["temple"] == "always" ? [ TEMPLE_BOARD_ID ] : [])
-    until required.all? { |b| boards.any? { |bid, _| bid == b } }
-      self.boards = pool.sample(4).map { |id| [ id, rand(2) ] }
-    end
+    required = [] if slots.all? # nothing left to draw: the chosen boards win
+    self.boards = draw.call until required.all? { |b| boards.any? { |bid, _| bid == b } }
     self.move_count += 1
     moves.build(
       order: move_count,
@@ -824,19 +854,24 @@ class Game < ApplicationRecord
     end
   end
 
-  def populate_boards(options = {})
-    state = BoardState.new
-    instantiate
-    placements = []
-    @board.map.each_with_index do |board, i|
-      board.location_hexes.each do |loc|
+  # Puts the main map's location tiles in state and returns what went where.
+  def place_location_tiles(state)
+    @board.map.each_with_index.flat_map do |section, i|
+      next [] unless section # a random quadrant in a preview
+      section.location_hexes.map do |loc|
         # MVP (and base game) always have 2 tiles per location
         row, col = overall_location(i, loc[:r], loc[:c])
         klass = "#{loc[:k]}Tile"
         state.place_tile(row, col, klass, 2)
-        placements << { row:, col:, klass:, qty: 2 }
+        { row:, col:, klass:, qty: 2 }
       end
     end
+  end
+
+  def populate_boards(options = {})
+    state = BoardState.new
+    instantiate
+    placements = place_location_tiles(state)
     nomad_pool = Boards::Board::NOMAD_TILE_POOL.shuffle
     if options[:no_swords] || self.options["nomads_sword"] == false
       nomad_pool.reject! { |t| t.include?("SwordTile") }
@@ -911,19 +946,26 @@ class Game < ApplicationRecord
   NOMAD_GOALS = %w[ambassadors families shepherds].freeze
   MARSHLANDS_GOALS = %w[captains geologists messengers noblewomen scouts vassals].freeze
   HARVEST_GOALS = %w[chainers homesteaders mayors rangers rovers travellers].freeze
+  GOALS_BY_EXPANSION = { "base" => BASE_GOALS, "nomads" => NOMAD_GOALS, "marshlands" => MARSHLANDS_GOALS, "harvest" => HARVEST_GOALS }.freeze
+  ALL_GOALS = GOALS_BY_EXPANSION.values.flatten.freeze
   TASKS = %w[advance compass_points fortress home_country place_of_refuge road].freeze
   BASE_BOARD_IDS = (0..7).to_a.freeze
   NOMAD_BOARD_IDS = (8..11).to_a.freeze
   CROSSROADS_BOARD_IDS = (12..15).to_a.freeze
   MARSHLANDS_BOARD_IDS = (16..19).to_a.freeze
   HARVEST_BOARD_IDS = (20..23).to_a.freeze
+  BOARD_IDS = {
+    "base" => BASE_BOARD_IDS, "nomads" => NOMAD_BOARD_IDS, "crossroads" => CROSSROADS_BOARD_IDS,
+    "marshlands" => MARSHLANDS_BOARD_IDS, "harvest" => HARVEST_BOARD_IDS
+  }.freeze
 
   def select_goals
     instantiate
     castle_goal = board_has_castles? ? [ "castles" ] : []
     palace_goal = board_has_palaces? ? [ "palaces" ] : []
     capitol_goal = board.silver_hexes_of("Capitol").any? ? [ "capitol" ] : []
-    self.goals = capitol_goal + castle_goal + palace_goal + goal_pool.sample(3)
+    chosen = setup ? setup["goals"].compact : []
+    self.goals = capitol_goal + castle_goal + palace_goal + chosen + (goal_pool - chosen).sample(3 - chosen.size)
     @board = nil
     self.move_count = (move_count || 0) + 1
     moves.build(
@@ -938,8 +980,10 @@ class Game < ApplicationRecord
   end
 
   def select_tasks
-    crossroads_count = boards.count { |id, _| CROSSROADS_BOARD_IDS.include?(id) }
-    self.tasks = TASKS.sample(crossroads_count)
+    slots = setup&.fetch("tasks") ||
+      [ GameSetup::RANDOM ] * boards.count { |id, _| CROSSROADS_BOARD_IDS.include?(id) }
+    chosen = slots - [ GameSetup::RANDOM ]
+    self.tasks = chosen + (TASKS - chosen).sample(slots.size - chosen.size)
     if tasks.any?
       self.move_count = (move_count || 0) + 1
       moves.build(

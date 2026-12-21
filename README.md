@@ -64,6 +64,21 @@ make up
 
 In the app, request at least two accounts, then from a Rails console set the approved column in the users table to true.
 
+### Preset setups
+
+The New Game form lists every row of `game_presets` by name. Add one from a Rails console:
+
+```ruby
+GamePreset.create!(
+  name: "Lakeside",
+  boards: [[2, 1], [5, 0], [16, 0], nil], # top left, top right, bottom left, bottom right: [board 0-23, 1 if rotated]
+  goals: ["miners", "knights", nil],      # see Game::ALL_GOALS
+  tasks: []                               # up to 4 of Game::TASKS or "random"; nil = 1 per Crossroads board
+)
+```
+
+`nil` for a board or goal leaves it random. The decree is always chosen on the form.
+
 ### Container notes
 
 `docker compose` runs the app in `RAILS_ENV=development` against the `kbc_development` database. The Rails server listens on port `3000` inside the container; override the host port with `KBC_HOST_PORT` (default `3000`). Postgres is published to the host on `KBC_DB_PORT` (default `5432`).

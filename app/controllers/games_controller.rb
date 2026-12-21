@@ -17,8 +17,17 @@ class GamesController < ApplicationController
     prefill_rematch if params[:rematch]
   end
 
+  # The New Game form's picture of the setup being chosen. Saves nothing.
+  def preview
+    render partial: "games/setup_preview", locals: { setup: submitted_setup }
+  end
+
   def create
     @game = Game.new(create_game_params)
+    if params.dig(:game, :setup, :choice).present? && @game.setup.nil?
+      @game.errors.add(:base, "That setup is no longer available")
+      return render_new_with_errors
+    end
     if @game.realtime? && (error = realtime_create_error)
       @game.errors.add(:base, error)
       return render_new_with_errors
@@ -368,6 +377,7 @@ class GamesController < ApplicationController
     @defaults = @defaults.merge(previous.options.slice("expansions", "nomads_sword", "temple")).merge(
       "speed" => previous.realtime? ? "realtime" : previous.speed.to_s,
       "decree" => previous.options["decree"].to_s)
+    @game.options = previous.options.slice("setup")
     if User.invitable.exists?(opponent.id)
       @game.invited_user = opponent
     else
@@ -390,11 +400,17 @@ class GamesController < ApplicationController
     speed = game.permit(:speed)[:speed].presence
     {
       state: "waiting",
+      name: game.permit(:name)[:name],
       realtime: speed == "realtime",
       speed: speed == "realtime" ? nil : speed,
       invited_user_id: invitee_id(game.permit(:invited_user_id)[:invited_user_id]),
-      options: Game.sanitize_options(game.fetch(:options, {}))
+      options: Game.sanitize_options(game.fetch(:options, {})).merge({ "setup" => submitted_setup }.compact)
     }
+  end
+
+  def submitted_setup
+    raw = params.dig(:game, :setup)
+    GameSetup.from_params(raw) if raw
   end
 
   # A blank, unknown or own id means an open table; see refused_invitee for real players who can't be invited.
