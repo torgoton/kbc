@@ -1,0 +1,330 @@
+/* The New Game screen. Everything is scoped to .new-game-page. */
+.new-game-page {
+    --ng-bg: #071a10;
+    --ng-card: #0e2a1b;
+    --ng-raised: #16392690;
+    --ng-line: #ffffff1f;
+    --ng-muted: #b3c7ba;
+    --ng-accent: #f2cf4a;
+    --ng-radius: 12px;
+    background: var(--ng-bg);
+}
+
+.new-game {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 24px 24px 0;
+    line-height: 1.4;
+    accent-color: var(--ng-accent);
+
+    h1 { font-size: 2rem; letter-spacing: -0.02em; margin: 0; }
+    h2 { font-size: 1.25rem; letter-spacing: -0.01em; margin: 32px 0 4px; }
+    h3 { font-size: 0.8rem; font-weight: 600; color: var(--ng-muted); margin: 16px 0 4px; }
+
+    :focus-visible { outline: 2px solid var(--ng-accent); outline-offset: 2px; }
+    svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    input[type="checkbox"] { width: 18px; height: 18px; margin: 0; flex: none; cursor: pointer; }
+    input[type="checkbox"]:disabled { cursor: default; }
+}
+
+.ng-header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16px; }
+.ng-hint { color: var(--ng-muted); font-size: 0.875rem; margin: 0 0 12px; }
+.ng-alert { border: 1px solid #ff8a80; border-radius: var(--ng-radius); color: #ffb4ab; padding: 12px 16px; margin-bottom: 16px; }
+.ng-card { background: var(--ng-card); border: 1px solid var(--ng-line); border-radius: var(--ng-radius); padding: 16px; }
+
+/* Name, invitation, speed, decree, preset */
+.ng-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 16px;
+
+    > div { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-content: start; min-width: 0; }
+    > div > label { grid-column: 1 / -1; font-size: 0.875rem; color: var(--ng-muted); }
+    > div > :is(input, select):last-child { grid-column: 1 / -1; }
+    > div > button { width: 44px; }
+
+    input, select, > div > button {
+        width: 100%;
+        min-width: 0;
+        height: 44px;
+        padding: 0 12px;
+        font: inherit; /* 16px, or iOS zooms in on focus */
+        color: inherit;
+        background-color: var(--ng-bg);
+        border: 1px solid var(--ng-line);
+        border-radius: 8px;
+        color-scheme: dark;
+    }
+    > div > button { width: 44px; padding: 0; cursor: pointer; }
+    dialog {
+        max-width: min(40rem, calc(100vw - 32px));
+        padding: 24px;
+        color: var(--clr-ds-text);
+        background: var(--ng-card);
+        border: 1px solid var(--ng-line);
+        border-radius: var(--ng-radius);
+
+        &::backdrop { background: #000000a6; }
+        h3 { margin: 0; font-size: 1.25rem; color: inherit; }
+        button {
+            min-height: 44px;
+            padding: 0 20px;
+            font: inherit;
+            font-weight: 700;
+            color: #1a1600;
+            background: var(--ng-accent);
+            border: 0;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+    }
+}
+
+/* Expansions */
+.ng-expansions { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; align-items: start; }
+
+.ng-expansion {
+    padding: 12px;
+
+    header { display: flex; align-items: center; gap: 8px; }
+    header label { display: flex; align-items: center; gap: 10px; flex: 1; font-weight: 700; font-size: 1.05rem; cursor: pointer; }
+    header label { min-height: 28px; }
+    fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+    [data-kind], .ng-all { transition: opacity 0.15s; }
+    /* Off: nothing is drawn from it, but its names can still be picked. */
+    &.off :is([data-kind], .ng-all) { opacity: 0.35; }
+
+    header [role="switch"][type="checkbox"] {
+        appearance: none;
+        position: relative;
+        width: 40px;
+        height: 24px;
+        border-radius: 12px;
+        background: #ffffff38;
+        transition: background 0.15s;
+    }
+    [role="switch"]::before {
+        content: "";
+        position: absolute;
+        inset: 3px auto auto 3px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: white;
+        transition: translate 0.15s;
+    }
+    header [role="switch"][type="checkbox"]:checked { background: var(--ng-accent); }
+    [role="switch"]:checked::before { translate: 16px; background: #1a1600; }
+    ul { list-style: none; margin: 0; padding: 0; }
+}
+
+.ng-count { color: var(--ng-muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ng-toggle { display: none; }
+
+.ng-all {
+    display: flex;
+    gap: 4px;
+    margin: 4px 0 0 -8px;
+
+    button {
+        min-height: 32px;
+        padding: 0 8px;
+        font: inherit;
+        font-size: 0.875rem;
+        color: var(--ng-accent);
+        background: none;
+        border: 0;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+    button:hover:enabled { background: #ffffff14; }
+    button:disabled { cursor: default; }
+}
+
+.ng-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    &:is(label) { gap: 12px; }
+    padding-left: 4px;
+    border-radius: 8px;
+    font-size: 0.925rem;
+
+    &.picked { background: color-mix(in srgb, var(--ng-accent), transparent 84%); }
+    &.picked .ng-name { color: var(--ng-accent); font-weight: 600; }
+}
+
+.ng-name {
+    flex: 1;
+    min-width: 0;
+    padding: 5px 6px;
+    border-radius: 8px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.ng-unpick {
+    display: none;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: var(--ng-accent);
+    background: none;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+
+    svg { width: 16px; height: 16px; }
+    &:hover { background: #ffffff1f; }
+    .picked & { display: grid; }
+}
+
+/* The map */
+.ng-table { display: grid; grid-template-columns: minmax(0, 700px) minmax(280px, 1fr); gap: 32px; margin-top: 12px; align-items: start; }
+
+.ng-map {
+    width: 100%;
+
+    .ng-quad { position: relative; min-height: 40.6cqw; border-radius: 8px; }
+    .ng-quad.left { grid-column: 1; }
+    .ng-quad.right { grid-column: 2; }
+    .ng-unknown { position: absolute; inset: 4px; border: 1px dashed #ffffff40; border-radius: var(--ng-radius); font-size: 24cqw; }
+    .leaving { position: absolute; inset: 0; pointer-events: none; }
+    .quadrant-name { font-size: 1rem; padding: 16px; color: inherit; }
+    .ng-quad.drop-here::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--ng-accent); border-radius: var(--ng-radius); pointer-events: none; }
+}
+
+.ng-unknown { display: grid; place-items: center; font-weight: 700; line-height: 1; color: #ffffff59; }
+
+.ng-controls button, .ng-slot .ng-remove {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: white;
+    background: #04120bd9;
+    border: 1px solid #ffffff59;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.ng-controls button {
+    position: absolute;
+    translate: -50% -50%;
+    z-index: 2;
+    visibility: hidden; /* so a first tap can't press what it can't see */
+}
+
+.ng-controls button:hover, .ng-slot .ng-remove:hover { background: var(--ng-accent); color: #1a1600; }
+.ng-flip { left: 50%; top: 42%; }
+.ng-controls .ng-remove { left: 50%; top: calc(42% + 48px); }
+.ng-swap-h, .ng-swap-v { left: 50%; top: 50%; }
+.left .ng-swap-h { left: 100%; }
+.right .ng-swap-h { left: 0; }
+.top .ng-swap-v { top: 100%; }
+.bottom .ng-swap-v { top: 0; }
+
+.ng-quad.filled:is(:hover, :focus-visible, :has(:focus-visible)) .ng-controls button { visibility: visible; }
+/* A tap focuses the board */
+@media (hover: none) { .ng-quad.filled:focus-within .ng-controls button { visibility: visible; } }
+
+/* Goals and tasks */
+.ng-picks { display: grid; gap: 16px; h3 { margin-top: 0; font-size: 1rem; color: inherit; } }
+.ng-slots { display: grid; gap: 8px; margin: 8px 0; }
+
+.ng-slot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 56px;
+    padding: 6px 8px 6px 14px;
+    border: 1px dashed #ffffff40;
+    border-radius: var(--ng-radius);
+
+    .ng-face { flex: 1; min-width: 0; }
+    .ng-unknown { font-size: 2rem; }
+    small { display: block; color: var(--ng-muted); }
+    .ng-remove { display: none; flex: none; border-color: transparent; background: none; }
+    &.filled { background: var(--ng-card); border: 1px solid var(--ng-line); }
+    &.filled .ng-remove { display: grid; }
+    &.drop-here { border: 2px solid var(--ng-accent); }
+}
+
+/* While dragging, show where it can go */
+[data-dragging="boards"] .ng-quad .ng-unknown,
+[data-dragging="goals"] .ng-slot[data-kind="goals"],
+[data-dragging="tasks"] .ng-slot[data-kind="tasks"] { border-color: var(--ng-accent); }
+
+.ng-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 16px;
+    margin: 32px -24px 0;
+    padding: 12px 24px calc(12px + env(safe-area-inset-bottom));
+    background: var(--ng-bg);
+    border-top: 1px solid var(--ng-line);
+
+    [role="status"]:empty { position: absolute; } /* takes no gap */
+
+    input[type="submit"] {
+        height: 48px;
+        padding: 0 28px;
+        font: inherit;
+        font-weight: 700;
+        color: #1a1600;
+        background: var(--ng-accent);
+        border: 0;
+        border-radius: 10px;
+        cursor: pointer;
+    }
+    input[type="submit"]:hover { filter: brightness(1.08); }
+    input[type="submit"]:disabled { opacity: 0.4; cursor: not-allowed; filter: none; }
+}
+
+@media (max-width: 1100px) {
+    .ng-expansions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .ng-table { grid-template-columns: minmax(0, 1fr); }
+    .ng-picks { grid-template-columns: 1fr 1fr; }
+}
+
+@media (hover: none) {
+    .ng-item, .ng-all button { min-height: 44px; }
+    .ng-all button { min-width: 44px; }
+    .ng-unpick { width: 44px; height: 44px; }
+    .ng-name { padding-block: 11px; }
+    .ng-item input[type="checkbox"] { width: 22px; height: 22px; }
+    .ng-controls button, .ng-slot .ng-remove { width: 44px; height: 44px; }
+}
+
+@media (max-width: 600px) {
+    .new-game { padding: 16px 16px 0; }
+    .ng-bar { margin-inline: -16px; padding-inline: 16px; }
+    .ng-bar input[type="submit"] { flex: 1; }
+    .ng-expansions, .ng-picks { grid-template-columns: minmax(0, 1fr); }
+    /* Small boards: keep Flip and Remove clear of the swap button on the inner edge. */
+    .top .ng-flip { top: 19%; }
+    .top .ng-remove { top: 53%; }
+    .bottom .ng-flip { top: 47%; }
+    .bottom .ng-remove { top: 81%; }
+    .ng-expansion[data-open="false"] fieldset { display: none; }
+    .ng-toggle {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        margin: -8px;
+        padding: 0;
+        color: inherit;
+        background: none;
+        border: 0;
+    }
+    .ng-expansion[data-open="true"] .ng-toggle svg { rotate: 180deg; }
+}

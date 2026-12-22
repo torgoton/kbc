@@ -66,14 +66,14 @@ In the app, request at least two accounts, then from a Rails console set the app
 
 ### Preset setups
 
-The New Game form lists every row of `game_presets` by name. Add one from a Rails console:
+The New Game form's "Start from" menu lists every row of `game_presets` by name (it is hidden when there are none). Picking one fills in its boards, goals and tasks, which can then be changed. Add one from a Rails console:
 
 ```ruby
 GamePreset.create!(
   name: "Lakeside",
   boards: [[2, 1], [5, 0], [16, 0], nil], # top left, top right, bottom left, bottom right: [board 0-23, 1 if rotated]
   goals: ["miners", "knights", nil],      # see Game::ALL_GOALS
-  tasks: []                               # up to 4 of Game::TASKS or "random"; nil = 1 per Crossroads board
+  tasks: []                               # up to 4 of Game::TASKS; nil = 1 random per Crossroads board, [] = none
 )
 ```
 

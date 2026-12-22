@@ -14,18 +14,25 @@ class GamesController < ApplicationController
   def new
     @game = Game.new
     @defaults = Current.user.game_defaults
+    @picks = GameSetup.picks(nil)
     prefill_rematch if params[:rematch]
+    apply_temple_default
   end
 
-  # The New Game form's picture of the setup being chosen. Saves nothing.
+  # One board as the New Game map draws it. Saves nothing.
   def preview
-    render partial: "games/setup_preview", locals: { setup: submitted_setup }
+    id = Integer(params[:board].to_s, exception: false)
+    return head :not_found unless Game::BOARD_IDS.values.flatten.include?(id)
+
+    game = Game.preview("boards" => [ [ id, params[:rotated] == "1" ? 1 : 0 ], nil, nil, nil ])
+    expires_in 1.hour
+    render partial: "games/quadrant", locals: { game:, quadrant: game.board.map.first, index: 0 }
   end
 
   def create
     @game = Game.new(create_game_params)
-    if params.dig(:game, :setup, :choice).present? && @game.setup.nil?
-      @game.errors.add(:base, "That setup is no longer available")
+    if (shortage = GameSetup.shortage(@game.setup))
+      @game.errors.add(:base, shortage)
       return render_new_with_errors
     end
     if @game.realtime? && (error = realtime_create_error)
@@ -374,10 +381,12 @@ class GamesController < ApplicationController
     opponent = previous && previous.players.where.not(id: Current.user.id).first
     return unless opponent
 
-    @defaults = @defaults.merge(previous.options.slice("expansions", "nomads_sword", "temple")).merge(
+    @defaults = @defaults.merge(previous.options.slice("expansions", "nomads_sword")).merge(
       "speed" => previous.realtime? ? "realtime" : previous.speed.to_s,
-      "decree" => previous.options["decree"].to_s)
+      "decree" => previous.options["decree"].to_s,
+      "temple" => previous.options["temple"] || "allowed")
     @game.options = previous.options.slice("setup")
+    @picks = GameSetup.picks(@game.setup)
     if User.invitable.exists?(opponent.id)
       @game.invited_user = opponent
     else
@@ -385,9 +394,30 @@ class GamesController < ApplicationController
     end
   end
 
+  # The Temple option is the Temple board's checkbox here: Never leaves it out, Always puts it on the map.
+  def apply_temple_default
+    return if @game.setup_pool || !@defaults["expansions"].include?("marshlands")
+    boards = @picks["boards"]
+    return if boards.any? { |id, _| id == Game::TEMPLE_BOARD_ID }
+
+    case @defaults["temple"]
+    when "never" then @left_out = { "boards" => [ Game::TEMPLE_BOARD_ID ] }
+    when "always"
+      open = boards.each_index.reject { |i| boards[i] }.sample
+      boards[open] = [ Game::TEMPLE_BOARD_ID, rand(2) ] if open
+    end
+  end
+
   # Re-show New Game with what was submitted.
   def render_new_with_errors
     @defaults = Current.user.game_defaults.merge(Game.defaults_from_params(params.fetch(:game, {})))
+    sword = params.dig(:game, :options, :nomads_sword)
+    @defaults["nomads_sword"] = sword == "1" if sword
+    @picks = GameSetup.picks(@game.setup)
+    # Checks are kept in expansions that are off, too.
+    unchecked = params.fetch(:game, {}).permit(setup: { unchecked: { boards: [], goals: [], tasks: [] } }).to_h.dig("setup", "unchecked") || {}
+    @left_out = GameSetup.left_out(@game.setup, @defaults["expansions"])
+      .merge(unchecked) { |_, on, off| on + off }
     render :new, status: :unprocessable_content
   end
 
@@ -398,19 +428,25 @@ class GamesController < ApplicationController
   def create_game_params
     game = params.fetch(:game, {})
     speed = game.permit(:speed)[:speed].presence
+    options = Game.sanitize_options(game.fetch(:options, {}))
+    setup = submitted_setup(options["expansions"])
+    # A Nomads board picked by hand draws Nomad tiles even with the expansion off.
+    if setup && setup["boards"].compact.any? { |id, _| Game::NOMAD_BOARD_IDS.include?(id) }
+      options["nomads_sword"] = game.dig(:options, :nomads_sword) == "1"
+    end
     {
       state: "waiting",
       name: game.permit(:name)[:name],
       realtime: speed == "realtime",
       speed: speed == "realtime" ? nil : speed,
       invited_user_id: invitee_id(game.permit(:invited_user_id)[:invited_user_id]),
-      options: Game.sanitize_options(game.fetch(:options, {})).merge({ "setup" => submitted_setup }.compact)
+      options: options.merge({ "setup" => setup }.compact)
     }
   end
 
-  def submitted_setup
+  def submitted_setup(expansions)
     raw = params.dig(:game, :setup)
-    GameSetup.from_params(raw) if raw
+    GameSetup.from_params(raw, expansions) if raw
   end
 
   # A blank, unknown or own id means an open table; see refused_invitee for real players who can't be invited.

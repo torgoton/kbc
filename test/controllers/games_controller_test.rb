@@ -480,8 +480,6 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[name='game[options][expansions][]'][value=marshlands][checked]:not([disabled])"
     assert_select "input[name='game[options][expansions][]'][value=harvest][checked]:not([disabled])"
     assert_select "select#game_options_decree[name='game[options][decree]']"
-    assert_select "input[type=radio][name='game[options][temple]']", 3
-    assert_select "input#game_options_temple_allowed[checked]"
     options = css_select("select#game_options_decree option")
     assert_equal [ "None", "" ], [ options.first.text, options.first["value"] ]
     assert_equal [ [ "Sometimes (50%)", "sometimes" ], [ "Usually (80%)", "usually" ], [ "Random", "random" ] ],

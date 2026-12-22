@@ -1,16 +1,11 @@
-<%= render "fancy" %>
-
-<div class="dashboard-box">
-  <h1>New Game</h1>
-
-  <div class="fancy-section">
-    <%= tag.div(flash[:alert], class: "flash-alert") if flash[:alert] %>
-    <%= render "form", game: @game, defaults: @defaults %>
-
-    <br>
-
-    <div>
-      <%= link_to "Dashboard", dashboard_path %>
-    </div>
-  </div>
-</div>
+<% content_for :title, "KBC New Game" %>
+<% content_for :body_class, "new-game-page" %>
+<main class="new-game">
+  <header class="ng-header">
+    <h1>New Game</h1>
+    <%= link_to "Dashboard", dashboard_path %>
+  </header>
+  <%= tag.div(flash[:alert], class: "ng-alert", role: "alert") if flash[:alert] %>
+  <%= render "form", game: @game, defaults: @defaults, picks: @picks,
+        left_out: @left_out || GameSetup.left_out(@game.setup, @defaults["expansions"]) %>
+</main>

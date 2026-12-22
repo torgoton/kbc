@@ -118,4 +118,89 @@ class GameSetupTest < ActiveSupport::TestCase
     assert_equal "0: Farm", Boards::BoardSection.label(0)
     assert_equal "12: Lighthouse / Foresters Lodge", Boards::BoardSection.label(12)
   end
+
+  # --- Setups with a pool, as the New Game form makes them ---
+
+  ALL = %w[nomads crossroads marshlands harvest].freeze
+  CROSSROADS = [ [ 12, 0 ], [ 13, 0 ], [ 14, 0 ], [ 15, 0 ] ].freeze
+  BASE = [ [ 0, 0 ], [ 1, 0 ], [ 2, 0 ], [ 3, 0 ] ].freeze
+
+  def pool(**parts) = GameSetup.offered(ALL).merge(parts.transform_keys(&:to_s))
+  def form(expansions: ALL, pool: self.pool, **picks)
+    GameSetup.from_params(ActionController::Parameters.new({ pool: pool.transform_values { |v| v.map(&:to_s) } }.merge(picks)), expansions)
+  end
+
+  test "the form gives no setup when nothing is picked or left out" do
+    assert_nil form
+    assert_nil form(expansions: [])
+    assert_equal [ 16 ], GameSetup.left_out(form(pool: pool(boards: (0..23).to_a - [ 16 ])), ALL)["boards"]
+    assert_equal [ "miners", nil, nil ], form(goals: %w[miners])["goals"]
+  end
+
+  test "picks may come from expansions that are off, which add nothing to the pool" do
+    setup = form(expansions: %w[nomads], pool: pool(goals: %w[miners knights scouts]), goals: %w[scouts bogus miners], tasks: %w[road],
+      boards: { "0" => { id: "12" }, "1" => { id: "9", rotated: "1" } })
+    assert_equal [ [ 12, 0 ], [ 9, 1 ], nil, nil ], setup["boards"]
+    assert_equal [ "scouts", nil, "miners" ], setup["goals"]
+    assert_equal %w[road], setup["tasks"]
+    assert_equal({ "boards" => (0..11).to_a, "goals" => %w[knights miners], "tasks" => [] }, setup["pool"])
+  end
+
+  test "random boards, goals and tasks come from the pool only" do
+    setup = form(pool: { "boards" => [ 3, 12, 13, 14, 20 ], "goals" => %w[miners scouts rovers knights], "tasks" => %w[road fortress] }, goals: %w[knights])
+    10.times do
+      # An "always" that the form can't send must not wait for a Temple that never comes.
+      game = started("expansions" => ALL, "temple" => "always", "setup" => setup)
+      assert_empty game.boards.map(&:first) - [ 3, 12, 13, 14, 20 ]
+      assert_empty game.goals - %w[castles palaces capitol miners scouts rovers knights]
+      assert_includes game.goals, "knights"
+      assert_equal %w[fortress road], game.tasks.sort
+    end
+  end
+
+  test "picked tasks are always played, and random ones fill up to one per Crossroads board" do
+    count = ->(crossroads, picked, tasks = Game::TASKS) do
+      boards = CROSSROADS.first(crossroads) + BASE.first(4 - crossroads)
+      setup = GameSetup.clean(name: "Custom", boards:, tasks: picked, pool: pool(tasks:))
+      game = started("expansions" => ALL, "setup" => setup)
+      assert_empty picked - game.tasks
+      assert_empty game.tasks - tasks
+      game.tasks.uniq.size
+    end
+    assert_equal 0, count.(0, [])
+    assert_equal 1, count.(0, %w[road])
+    assert_equal 1, count.(1, %w[road])
+    assert_equal 3, count.(3, %w[road])
+    assert_equal 3, count.(1, %w[road fortress advance])
+    assert_equal 2, count.(4, %w[road], %w[road fortress])
+    assert_equal 0, count.(4, [], [])
+  end
+
+  test "a game with picks from expansions that are off draws the rest from the pool" do
+    options = { "expansions" => [], "setup" => form(expansions: [], goals: %w[rovers], boards: { "0" => { id: "12" }, "1" => { id: "13" } }) }
+    5.times do
+      game = started(options)
+      assert_equal [ 12, 13 ], game.boards.first(2).map(&:first)
+      assert_empty game.boards.last(2).map(&:first) - Game::BASE_BOARD_IDS
+      assert_empty game.goals - %w[castles palaces capitol rovers] - Game::BASE_GOALS
+      assert_empty game.tasks, "Crossroads is off: only picked tasks"
+    end
+  end
+
+  test "picks count towards a big enough pool" do
+    small = pool(boards: [ 0, 1, 2 ], goals: %w[miners knights])
+    assert_nil GameSetup.shortage(form(expansions: [], pool: small, boards: { "0" => { id: "20" } }, goals: %w[rovers]))
+    assert_equal "Pick 1 more board", GameSetup.shortage(form(expansions: [], pool: small, boards: { "0" => { id: "2" } }, goals: %w[rovers]))
+  end
+
+  test "a pool too small for a game says what is missing" do
+    assert_nil GameSetup.shortage(nil)
+    assert_nil GameSetup.shortage(form(goals: %w[miners]))
+    assert_equal "Pick 1 more board and 2 more goals", GameSetup.shortage(form(pool: pool(boards: [ 0, 1, 2 ], goals: %w[miners])))
+  end
+
+  test "with a pool, the label leaves out the Temple option" do
+    game = Game.new(options: { "expansions" => %w[marshlands], "setup" => form(goals: %w[miners]) })
+    assert_equal "Setup: Custom · Random picks: Marshlands", game.options_label
+  end
 end

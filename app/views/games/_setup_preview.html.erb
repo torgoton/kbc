@@ -1,36 +1,36 @@
-<%# The boards, goals and tasks of a setup (see GameSetup), before the game starts. Empty without one. %>
-<%= turbo_frame_tag "setup_preview" do %>
-  <% if setup %>
-    <% game = Game.preview(setup) %>
-    <% names = setup["boards"].map { |id, rotated| id ? "#{Boards::BoardSection.label(id)}#{" (rotated)" if rotated == 1}" : "Random" } %>
-    <div class="board-preview" role="img" aria-label="Boards: <%= names.join(", ") %>">
-      <% game.board.map.each_with_index do |quadrant, index| %>
-        <%= render "games/quadrant", game:, quadrant:, index: %>
-        <%= tag.div("Random", class: "random-quadrant q#{index}") unless quadrant %>
+<%# The boards, goals and tasks of a setup (see GameSetup), before the game starts. Empty without one. Locals: setup, table (its game) %>
+<% if setup %>
+  <% game = Game.preview(setup) %>
+  <% names = setup["boards"].map { |id, rotated| id ? "#{Boards::BoardSection.label(id)}#{" (rotated)" if rotated == 1}" : "Random" } %>
+  <div class="board-preview" role="img" aria-label="Boards: <%= names.join(", ") %>">
+    <% game.board.map.each_with_index do |quadrant, index| %>
+      <%= render "games/quadrant", game:, quadrant:, index: %>
+      <%= tag.div("?", class: "random-quadrant q#{index}") unless quadrant %>
+    <% end %>
+  </div>
+  <h3>Goals</h3>
+  <ul>
+    <% setup["goals"].compact.each do |goal| %>
+      <li><strong><%= goal.titleize %></strong>: <%= Scoring::SCORER_CLASSES[goal]::DESCRIPTION %></li>
+    <% end %>
+    <% random_goals = setup["goals"].count(nil) %>
+    <% if random_goals.positive? %><li><%= random_goals %> random</li><% end %>
+  </ul>
+  <p><small>Castles, Palaces and Capitol are added when they are on the board.</small></p>
+  <h3>Tasks</h3>
+  <ul>
+    <% if setup["tasks"].nil? %>
+      <li>1 random per Crossroads board</li>
+    <% elsif setup["tasks"].empty? && !setup["pool"] %>
+      <li>None</li>
+    <% else %>
+      <% (setup["tasks"] - [ GameSetup::RANDOM ]).each do |task| %>
+        <li><strong><%= task.titleize %></strong>: <%= Scoring::SCORER_CLASSES[task]::DESCRIPTION %></li>
       <% end %>
-    </div>
-    <h3>Goals</h3>
-    <ul>
-      <% setup["goals"].compact.each do |goal| %>
-        <li><strong><%= goal.titleize %></strong>: <%= Scoring::SCORER_CLASSES[goal]::DESCRIPTION %></li>
-      <% end %>
-      <% random_goals = setup["goals"].count(nil) %>
-      <% if random_goals.positive? %><li><%= random_goals %> random</li><% end %>
-    </ul>
-    <p><small>Castles, Palaces and Capitol are added when they are on the board.</small></p>
-    <h3>Tasks</h3>
-    <ul>
-      <% if setup["tasks"].nil? %>
-        <li>1 random per Crossroads board</li>
-      <% elsif setup["tasks"].empty? %>
-        <li>None</li>
-      <% else %>
-        <% (setup["tasks"] - [ GameSetup::RANDOM ]).each do |task| %>
-          <li><strong><%= task.titleize %></strong>: <%= Scoring::SCORER_CLASSES[task]::DESCRIPTION %></li>
-        <% end %>
-        <% random_tasks = setup["tasks"].count(GameSetup::RANDOM) %>
-        <% if random_tasks.positive? %><li><%= random_tasks %> random</li><% end %>
-      <% end %>
-    </ul>
-  <% end %>
+      <% random_tasks = setup["tasks"].count(GameSetup::RANDOM) %>
+      <% if random_tasks.positive? %><li><%= random_tasks %> random</li><% end %>
+      <% if setup["pool"] %><li>Random ones up to 1 per Crossroads board</li><% end %>
+    <% end %>
+  </ul>
+  <% if (left_out = left_out_label(table)) %><p><small>Left out of the random picks: <%= left_out %>.</small></p><% end %>
 <% end %>

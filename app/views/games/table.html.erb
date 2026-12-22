@@ -22,7 +22,7 @@
     <% if @game.name %><h2><%= @game.name %></h2><% end %>
     <p><%= @game.speed_label || "Untimed" %> · <%= @game.options_label %></p>
 
-    <%= render "games/setup_preview", setup: @game.setup %>
+    <%= render "games/setup_preview", setup: @game.setup, table: @game %>
 
     <% if owner %>
       <p>Waiting for <%= @game.invited_user&.handle || "an opponent" %>.</p>

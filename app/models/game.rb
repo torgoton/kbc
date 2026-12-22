@@ -190,6 +190,9 @@ class Game < ApplicationRecord
   # What the opener chose to play (see GameSetup); nil when everything is random.
   def setup = options["setup"]
 
+  # What the setup's random picks come from; nil = everything in the checked expansions.
+  def setup_pool = setup && setup["pool"]
+
   def expansion?(name)
     options.fetch("expansions", []).include?(name)
   end
@@ -466,7 +469,9 @@ class Game < ApplicationRecord
       # ponytail: only Nomads and Marshlands have options; generalize if another expansion gains one
       case key
       when "nomads" then "#{exp[:label]} (#{options['nomads_sword'] == false ? 'No Sword' : 'Maybe Sword'})"
-      when "marshlands" then "#{exp[:label]} (Temple #{(options['temple'] || DEFAULT_OPTIONS['temple']).capitalize})"
+      when "marshlands"
+        # A setup's pool has the Temple board in it or not, instead of this option.
+        setup_pool ? exp[:label] : "#{exp[:label]} (Temple #{(options['temple'] || DEFAULT_OPTIONS['temple']).capitalize})"
       else exp[:label]
       end
     end
@@ -739,10 +744,11 @@ class Game < ApplicationRecord
       board_pool
     end
     slots = setup ? setup["boards"] : [ nil ] * 4
+    pool = setup_pool["boards"] if setup_pool
     open_pool = pool - slots.compact.map(&:first)
     draw = -> { ids = open_pool.shuffle; slots.map { |slot| slot || [ ids.shift, rand(2) ] } }
     self.boards = draw.call
-    required = Array(options[:include_boards]) + (self.options["temple"] == "always" ? [ TEMPLE_BOARD_ID ] : [])
+    required = Array(options[:include_boards]) + (!setup_pool && self.options["temple"] == "always" ? [ TEMPLE_BOARD_ID ] : [])
     required = [] if slots.all? # nothing left to draw: the chosen boards win
     self.boards = draw.call until required.all? { |b| boards.any? { |bid, _| bid == b } }
     self.move_count += 1
@@ -980,10 +986,12 @@ class Game < ApplicationRecord
   end
 
   def select_tasks
-    slots = setup&.fetch("tasks") ||
-      [ GameSetup::RANDOM ] * boards.count { |id, _| CROSSROADS_BOARD_IDS.include?(id) }
-    chosen = slots - [ GameSetup::RANDOM ]
-    self.tasks = chosen + (TASKS - chosen).sample(slots.size - chosen.size)
+    crossroads_boards = boards.count { |id, _| CROSSROADS_BOARD_IDS.include?(id) }
+    chosen = Array(setup&.fetch("tasks")) - [ GameSetup::RANDOM ]
+    # Chosen tasks are always played. A setup without a pool may fix the number of tasks instead.
+    count = setup_pool ? crossroads_boards : setup&.fetch("tasks")&.size || crossroads_boards
+    pool = setup_pool ? setup_pool["tasks"] : TASKS
+    self.tasks = chosen + (pool - chosen).sample([ count - chosen.size, 0 ].max)
     if tasks.any?
       self.move_count = (move_count || 0) + 1
       moves.build(
@@ -999,6 +1007,7 @@ class Game < ApplicationRecord
   end
 
   def goal_pool
+    return setup_pool["goals"] if setup_pool
     BASE_GOALS +
       (expansion?("nomads") ? NOMAD_GOALS : []) +
       (expansion?("marshlands") ? MARSHLANDS_GOALS : []) +
