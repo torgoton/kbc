@@ -114,7 +114,7 @@ class ProfilesControllerTest < ActionDispatch::IntegrationTest
     assert_select "select#game_speed option[selected][value=blitz]"
     assert_select "#game_options_expansions_harvest[checked]"
     assert_select "#game_options_expansions_nomads[checked]", count: 0
-    assert_select "#game_options_nomads_sword[disabled]"
+    assert_select "#pool_boards_8[disabled]"
     assert_select "select#game_options_decree option[selected][value='']"
   end
 

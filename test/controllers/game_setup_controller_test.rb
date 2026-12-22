@@ -5,80 +5,126 @@ class GameSetupControllerTest < ActionDispatch::IntegrationTest
 
   def preset = @preset ||= GamePreset.create!(name: "Lakeside", boards: [ [ 2, 1 ], [ 5, 0 ], [ 16, 0 ], [ 7, 1 ] ], goals: %w[miners knights workers], tasks: [])
 
-  CUSTOM = { choice: "custom", boards: { "0" => { id: "2", rotated: "1" }, "1" => { id: "" }, "2" => { id: "0" }, "3" => { id: "" } },
-             goals: [ "miners", "", "" ], task_mode: "choose", tasks: [ "road", "random", "", "" ] }.freeze
-  CUSTOM_SETUP = { "name" => "Custom", "boards" => [ [ 2, 1 ], nil, [ 0, 0 ], nil ], "goals" => [ "miners", nil, nil ], "tasks" => %w[road random] }.freeze
+  ALL = %w[nomads crossroads marshlands harvest].freeze
+  POOL = GameSetup.offered(ALL)
+  CUSTOM = { boards: { "0" => { id: "2", rotated: "1" }, "2" => { id: "0", rotated: "0" } }, goals: [ "miners" ], tasks: [ "road" ],
+             pool: POOL.merge("boards" => POOL["boards"] - [ 20 ]) }.freeze
+  CUSTOM_SETUP = { "name" => "Custom", "boards" => [ [ 2, 1 ], nil, [ 0, 0 ], nil ], "goals" => [ "miners", nil, nil ], "tasks" => %w[road],
+                   "pool" => POOL.merge("boards" => POOL["boards"] - [ 20 ]) }.freeze
 
-  test "the form offers Random, the presets, then Custom" do
+  def create(setup, **game) = post(games_url, params: { game: { setup:, options: { expansions: ALL } }.merge(game) })
+  def picks = JSON.parse(css_select("form[data-controller=setup]").first["data-setup-picks-value"])
+  def save_defaults(**defaults) = users(:chris).update!(preferences: { "game_defaults" => defaults.transform_keys(&:to_s) })
+
+  test "the form starts with everything checked, also under an unchecked expansion" do
+    save_defaults(expansions: %w[nomads])
+    get new_game_url
+    assert_select "input[name='game[setup][pool][boards][]'][checked]", 24
+    assert_select "input[name='game[setup][pool][goals][]'][checked]", Game::ALL_GOALS.size
+    assert_select "input[name='game[setup][pool][tasks][]'][checked]", Game::TASKS.size
+    assert_select "#expansion_harvest [data-kind]:not([disabled])", 0
+    assert_select "#expansion_nomads [data-kind][disabled]", 0
+    assert_select "#game_options_nomads_sword:not([disabled])"
+    assert_equal [ nil ] * 4, picks["boards"]
+  end
+
+  test "the saved Temple option shows as the Temple board's checkbox or pick" do
+    save_defaults(expansions: %w[marshlands], temple: "never")
+    get new_game_url
+    assert_select "#pool_boards_16:not([checked])"
+
+    save_defaults(expansions: %w[marshlands], temple: "always")
+    get new_game_url
+    assert_equal [ 16 ], picks["boards"].compact.map(&:first)
+    assert_select "#pool_boards_16[checked]"
+
+    save_defaults(expansions: [], temple: "always")
+    get new_game_url
+    assert_empty picks["boards"].compact
+  end
+
+  test "presets are offered only when there are some" do
+    get new_game_url
+    assert_select "#setup_preset", 0
     preset
     get new_game_url
-    assert_equal %w[Random Lakeside Custom], css_select("#game_setup_choice option").map(&:text)
-    assert_select "#game_setup_choice option[selected]", 0
-    assert_select "fieldset.setup-custom[hidden][disabled]"
-    assert_select "#game_setup_board_0 option", 25
-    assert_select ".board-preview", 0
+    option = css_select("#setup_preset option").last
+    assert_equal "Lakeside", option.text
+    assert_equal({ "boards" => preset.boards, "goals" => preset.goals, "tasks" => [], "noTasks" => true }, JSON.parse(option["data-picks"]))
   end
 
-  test "Random stores no setup" do
-    post games_url, params: { game: { setup: { choice: "" }, options: { expansions: %w[harvest] } } }
-    assert_equal({ "expansions" => %w[harvest] }, Game.last.options)
+  test "an untouched form stores no setup" do
+    create({ pool: POOL.merge("boards" => [ "" ] + POOL["boards"]) }, options: { expansions: ALL })
+    assert_not Game.last.options.key?("setup")
   end
 
-  test "a preset is copied onto the table" do
-    post games_url, params: { game: { setup: { choice: preset.id } } }
-    copied = preset.setup
-    preset.update!(goals: [])
-    assert_equal copied, Game.last.setup
-  end
-
-  test "a preset that is gone re-shows the form instead of opening a random game" do
-    assert_no_difference("Game.count") { post games_url, params: { game: { name: "Duel", setup: { choice: "0" } } } }
-    assert_response :unprocessable_content
-    assert_match "That setup is no longer available", response.body
-    assert_select "#game_name[value=Duel]"
-  end
-
-  test "a custom setup is stored, and survives a refused submit" do
-    post games_url, params: { game: { name: " Friday  duel ", setup: CUSTOM } }
+  test "picks and the pool are stored, and survive a refused submit" do
+    create(CUSTOM, name: " Friday  duel ")
     assert_equal CUSTOM_SETUP, Game.last.setup
     assert_equal "Friday duel", Game.last.name
 
-    post games_url, params: { game: { name: "x" * 41, setup: CUSTOM } }
+    create(CUSTOM, name: "x" * 41)
     assert_response :unprocessable_content
     assert_custom_form
   end
 
+  test "a pool too small for a game is refused" do
+    assert_no_difference("Game.count") { create({ pool: POOL.merge("boards" => [ 0, 1, 2 ]) }, name: "Duel") }
+    assert_response :unprocessable_content
+    assert_match "Pick 1 more board", response.body
+    assert_select "#game_name[value=Duel]"
+    assert_select "input[name='game[setup][pool][boards][]'][checked]", 3
+  end
+
+  test "a refused form keeps the checks of an expansion that is off" do
+    create(CUSTOM.merge(unchecked: { boards: [ "17" ], goals: [ "scouts" ] }), name: "x" * 41, options: { expansions: %w[harvest], nomads_sword: "0" })
+    assert_select "#pool_boards_17:not([checked])[disabled]"
+    assert_select "#pool_goals_scouts:not([checked])"
+    assert_select "#pool_boards_20:not([checked]):not([disabled])"
+    assert_select "#pool_boards_16[checked]"
+    assert_select "#game_options_nomads_sword:not([checked])"
+  end
+
+  test "the Sword choice counts for a Nomads board picked with Nomads off" do
+    create({ pool: POOL, boards: { "0" => { id: "9" } } }, options: { expansions: [], nomads_sword: "0" })
+    assert_equal false, Game.last.options["nomads_sword"]
+    create({ pool: POOL }, options: { expansions: [], nomads_sword: "0" })
+    assert_not Game.last.options.key?("nomads_sword")
+  end
+
   test "rematch keeps the setup but not the name" do
-    games(:game2player).update!(name: "Old", options: { "setup" => CUSTOM_SETUP })
+    games(:game2player).update!(name: "Old", options: { "expansions" => ALL, "setup" => CUSTOM_SETUP })
     get new_game_url(rematch: games(:game2player).id)
     assert_custom_form
     assert_select "#game_name[value]", 0
   end
 
-  test "the preview draws chosen boards and marks random ones, saving nothing" do
-    assert_no_difference(%w[Game.count Move.count]) { get preview_games_url, params: { game: { setup: CUSTOM } } }
-    assert_response :success
-    assert_select "turbo-frame#setup_preview .board-preview .quadrant", 4
-    assert_select ".random-quadrant", 2
-    assert_select ".tile-container.farm", 2
-    assert_select "li", text: "2 random"
-    assert_select "li strong", text: "Road"
+  test "rematch understands a setup from before pools" do
+    old = { "name" => "Custom", "boards" => [ [ 5, 1 ], nil, nil, nil ], "goals" => [ nil ] * 3, "tasks" => %w[road random] }
+    games(:game2player).update!(options: { "expansions" => %w[crossroads], "setup" => old })
+    get new_game_url(rematch: games(:game2player).id)
+    assert_equal({ "boards" => old["boards"], "goals" => [], "tasks" => %w[road], "noTasks" => false }, picks)
   end
 
-  test "the preview handles presets, Random and junk" do
-    get preview_games_url, params: { game: { setup: { choice: preset.id } } }
-    assert_select ".random-quadrant", 0
-    [ {}, { game: { setup: { choice: "" } } }, { game: { setup: { choice: { a: 1 } } } } ].each do |params|
+  test "the preview draws one board either way up, saving nothing" do
+    assert_no_difference(%w[Game.count Move.count]) { get preview_games_url, params: { board: 0 } }
+    assert_response :success
+    assert_select ".quadrant .hex", 100
+    assert_select ".tile-container.farm", 2
+    upright = response.body
+    get preview_games_url, params: { board: 0, rotated: 1 }
+    assert_not_equal upright, response.body
+  end
+
+  test "the preview knows only the game's boards" do
+    [ {}, { board: "x" }, { board: 24 }, { board: -1 }, { board: { a: 1 } } ].each do |params|
       get preview_games_url, params: params
-      assert_response :success
-      assert_select ".board-preview", 0
+      assert_response :not_found
     end
-    get preview_games_url, params: { game: { setup: { choice: "custom", boards: [ "1" ], goals: "x", tasks: { a: 1 } } } }
-    assert_select ".random-quadrant", 4
   end
 
   test "an opponent sees the name and setup before joining, escaped" do
-    game = Game.new(state: "waiting", name: "<b>Duel</b>", options: { "setup" => CUSTOM_SETUP })
+    game = Game.new(state: "waiting", name: "<b>Duel</b>", options: { "expansions" => ALL, "setup" => CUSTOM_SETUP })
     game.add_player(users(:paula))
     game.save!
     get dashboard_url
@@ -86,7 +132,8 @@ class GameSetupControllerTest < ActionDispatch::IntegrationTest
     assert_match "Setup: Custom", response.body
     get game_url(game)
     assert_select "h2", text: "<b>Duel</b>"
-    assert_select ".board-preview"
+    assert_select ".board-preview .random-quadrant", text: "?", count: 2
+    assert_match "Left out of the random picks: board 20: Bazaar / Water Mill.", response.body
     post join_game_url(game)
     follow_redirect!
     assert_select "#log h2", text: "<b>Duel</b>"
@@ -100,12 +147,10 @@ class GameSetupControllerTest < ActionDispatch::IntegrationTest
   private
 
   def assert_custom_form
-    assert_select "#game_setup_choice option[selected]", text: "Custom"
-    assert_select "fieldset.setup-custom:not([hidden]):not([disabled])"
-    assert_select "#game_setup_board_0 option[selected][value='2']"
-    assert_select "#game_setup_rotated_0[checked]"
-    assert_select "#game_setup_goal_0 option[selected][value=miners]"
-    assert_select "#game_setup_task_1 option[selected][value=random]"
-    assert_select ".board-preview"
+    assert_equal CUSTOM_SETUP["boards"], picks["boards"]
+    assert_equal %w[miners], picks["goals"]
+    assert_equal %w[road], picks["tasks"]
+    assert_select "#pool_boards_20:not([checked])"
+    assert_select "#pool_boards_21[checked]"
   end
 end

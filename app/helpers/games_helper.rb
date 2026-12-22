@@ -5,12 +5,25 @@ module GamesHelper
     PLAYER_COLORS[order] || "#888888"
   end
 
-  # Boards and goals to pick from, grouped by the expansion they come from.
-  def board_choices = by_expansion(Game::BOARD_IDS) { |id| [ Boards::BoardSection.label(id), id ] }
-  def goal_choices = by_expansion(Game::GOALS_BY_EXPANSION) { |goal| [ goal.titleize, goal ] }
+  # The New Game form's columns: [key, label, { "boards" => [[id, name, description]], "goals" => ..., "tasks" => ... }].
+  def expansion_columns
+    { "base" => { label: "Base game" } }.merge(Game::EXPANSIONS).map do |key, expansion|
+      items = {
+        "boards" => Game::BOARD_IDS.fetch(key).map { |id| [ id, Boards::BoardSection.label(id), nil ] },
+        "goals" => scored_items(Game::GOALS_BY_EXPANSION.fetch(key, [])),
+        "tasks" => scored_items(key == "crossroads" ? Game::TASKS : [])
+      }
+      [ key, expansion[:label], items.reject { |_, list| list.empty? } ]
+    end
+  end
 
-  def by_expansion(choices, &option)
-    choices.map { |key, items| [ Game::EXPANSIONS.dig(key, :label) || "Base game", items.map(&option) ] }
+  def scored_items(keys) = keys.map { |key| [ key, key.titleize, Scoring::SCORER_CLASSES[key]::DESCRIPTION ] }
+
+  # "Temple, Miners": what a table's opener left out of the random picks.
+  def left_out_label(game)
+    GameSetup.left_out(game.setup, game.options.fetch("expansions", [])).flat_map { |kind, items|
+      items.map { |item| kind == "boards" ? "board #{Boards::BoardSection.label(item)}" : item.titleize }
+    }.join(", ").presence
   end
 
   MEEPLE_TILES = %w[BarracksTile LighthouseTile WagonTile].freeze

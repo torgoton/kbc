@@ -2350,24 +2350,12 @@ section#log-chat {
 .random-quadrant {
     position: absolute;
     translate: -50% -50%;
-    opacity: 0.7;
+    font-size: 26cqw;
+    font-weight: 700;
+    line-height: 1;
+    opacity: 0.35;
 }
 .random-quadrant:is(.q0, .q2) { left: 25%; }
 .random-quadrant:is(.q1, .q3) { left: 74%; }
 .random-quadrant:is(.q0, .q1) { top: 25%; }
 .random-quadrant:is(.q2, .q3) { top: 75%; }
-
-.setup-boards {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.5rem;
-    max-width: 700px;
-}
-
-#game_name, .setup-custom select { max-width: 100%; box-sizing: border-box; }
-.setup-custom label { display: inline-block; max-width: 100%; margin-right: 1rem; }
-.setup-goals { margin: 0.5rem 0; }
-
-@media (max-width: 600px) {
-    .setup-boards { grid-template-columns: 1fr; }
-}

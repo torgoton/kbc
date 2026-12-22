@@ -1,33 +1,123 @@
-<%= form_with(model: game) do |form| %>
+<%# New Game. Checkboxes say what random picks draw from; setup_controller.js fills in what is locked in.
+    Locals: game, defaults, picks (see GameSetup.picks), left_out (unchecked items by kind) %>
+<% presets = GamePreset.order(:name) %>
+<%= form_with(model: game, autocomplete: "off", data: { controller: "setup", action: "change->setup#change",
+      setup_preview_url_value: preview_games_path, setup_picks_value: picks }) do |form| %>
   <% if game.errors.any? %>
-    <div style="color: red">
-      <h2><%= pluralize(game.errors.count, "error") %> prohibited this game from being saved:</h2>
-
-      <ul>
-        <% game.errors.each do |error| %>
-          <li><%= error.full_message %></li>
-        <% end %>
-      </ul>
-    </div>
+    <div class="ng-alert" role="alert"><%= game.errors.full_messages.to_sentence %></div>
   <% end %>
 
-  <div>
-    <%= form.label :name, "Name (optional)" %>
-    <%= form.text_field :name, maxlength: Game::NAME_LIMIT, autocomplete: "off" %>
+  <section class="ng-card ng-options" aria-label="Table">
+    <div>
+      <%= form.label :name, "Name (optional)" %>
+      <%= form.text_field :name, maxlength: Game::NAME_LIMIT, autocomplete: "off" %>
+    </div>
+    <div>
+      <label for="game_invited_user_id">Invite a player</label>
+      <%= form.select :invited_user_id,
+            [ [ "Anyone (open table)", "" ] ] + User.invitable.where.not(id: Current.user.id).order(:handle).map { |u| [ "#{'● ' if u.online?}#{u.handle} (#{rating_badge(u)})", u.id ] } %>
+    </div>
+    <%= render "games/speed_field", defaults:, limit_realtime: true %>
+    <div><%= render "games/decree_field", defaults: %></div>
+    <% if presets.any? %>
+      <div>
+        <label for="setup_preset">Start from</label>
+        <%= select_tag "setup_preset", options_for_select(presets.map { |preset|
+              [ preset.name, preset.id, { data: { picks: GameSetup.picks(preset.setup).to_json } } ] }),
+              name: nil, include_blank: "Choose a setup…", data: { action: "setup#preset:stop" } %>
+      </div>
+    <% end %>
+  </section>
+
+  <h2>What can turn up</h2>
+  <p class="ng-hint">Random picks come from the checked items of the expansions that are on. Click any name, or drag it down, to put it in the game for sure.</p>
+
+  <div class="ng-expansions">
+    <% expansion_columns.each do |key, label, items| %>
+      <% base = key == "base" %>
+      <% on = base || defaults["expansions"].include?(key) %>
+      <section class="ng-card ng-expansion" data-setup-target="expansion" data-key="<%= key %>" data-open="<%= base %>">
+        <header>
+          <label>
+            <% unless base %>
+              <%= check_box_tag "game[options][expansions][]", key, on, id: "game_options_expansions_#{key}", role: "switch", data: { expansion: true } %>
+            <% end %>
+            <span><%= label %></span>
+          </label>
+          <span class="ng-count" data-count></span>
+          <button type="button" class="ng-toggle" data-action="setup#toggle" aria-expanded="<%= base %>"
+                  aria-controls="expansion_<%= key %>" aria-label="Show <%= label %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        </header>
+        <fieldset id="expansion_<%= key %>" aria-label="<%= label %>">
+          <div class="ng-all">
+            <button type="button" data-action="setup#checkAll" aria-label="Check all of <%= label %>">All</button>
+            <button type="button" data-action="setup#checkNone" aria-label="Uncheck all of <%= label %> that is not picked">None</button>
+          </div>
+          <% if key == "nomads" %>
+            <%= hidden_field_tag "game[options][nomads_sword]", "0", id: nil %>
+            <label class="ng-item"><%= check_box_tag "game[options][nomads_sword]", "1", defaults["nomads_sword"], id: "game_options_nomads_sword" %> Include Sword</label>
+          <% end %>
+          <% items.each do |kind, list| %>
+            <h3><%= kind.capitalize %></h3>
+            <ul>
+              <% list.each do |id, name, description| %>
+                <li class="ng-item">
+                  <%= check_box_tag "game[setup][pool][#{kind}][]", id, left_out.fetch(kind, []).map(&:to_s).exclude?(id.to_s), disabled: !on,
+                        id: "pool_#{kind}_#{id}", "aria-label": "#{name} can turn up",
+                        data: { setup_target: "item", kind:, name:, description: } %>
+                  <span class="ng-name" role="button" tabindex="0" draggable="true" title="<%= description %>"
+                        data-action="click->setup#pick keydown.enter->setup#pick:prevent keydown.space->setup#pick:prevent dragstart->setup#dragStart dragend->setup#dragEnd"><%= name %></span>
+                  <button type="button" class="ng-unpick" data-action="setup#unpick" aria-label="Remove <%= name %> from the game" title="Remove"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+                </li>
+              <% end %>
+            </ul>
+          <% end %>
+        </fieldset>
+      </section>
+    <% end %>
   </div>
 
-  <%= render "games/option_fields", defaults: defaults, limit_realtime: true %>
+  <h2>Your game</h2>
+  <div class="ng-table">
+    <div class="board-preview ng-map">
+      <% [ "Top left", "Top right", "Bottom left", "Bottom right" ].each_with_index do |place, i| %>
+        <div class="ng-quad <%= i.even? ? "left" : "right" %> <%= i < 2 ? "top" : "bottom" %>" role="group" aria-label="<%= place %>: random"
+             data-setup-target="slot" data-kind="boards" data-index="<%= i %>" data-place="<%= place %>"
+             data-action="dragover->setup#dragOver dragleave->setup#dragLeave drop->setup#drop">
+          <div class="ng-face" data-face></div>
+          <div class="ng-controls">
+            <button type="button" class="ng-flip" data-action="setup#flip" aria-label="Flip board" title="Flip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-3.5L4 9M4 4v5h5M4 13a8 8 0 0 0 14.5 3.5L20 15M20 20v-5h-5"/></svg></button>
+            <button type="button" class="ng-remove" data-action="setup#remove" aria-label="Remove board from the map" title="Remove"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+            <button type="button" class="ng-swap-h" data-action="setup#swap" data-setup-with-param="<%= i ^ 1 %>" aria-label="Swap with the board beside it" title="Swap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg></button>
+            <button type="button" class="ng-swap-v" data-action="setup#swap" data-setup-with-param="<%= i ^ 2 %>" aria-label="Swap with the board <%= i < 2 ? "below" : "above" %> it" title="Swap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg></button>
+          </div>
+        </div>
+      <% end %>
+    </div>
 
-  <%= render "games/setup_fields", setup: game.setup %>
-
-  <div>
-    <label for="game_invited_user_id">Invite a player</label>
-    <%= form.select :invited_user_id,
-          [ [ "Anyone (open table)", "" ] ] + User.invitable.where.not(id: Current.user.id).order(:handle).map { |u| [ "#{'● ' if u.online?}#{u.handle} (#{rating_badge(u)})", u.id ] } %>
-    <small>Only the invited player will see the table.</small>
+    <div class="ng-picks">
+      <% { "goals" => 3, "tasks" => GameSetup::TASK_SLOTS }.each do |kind, count| %>
+        <section>
+          <h3><%= kind.capitalize %></h3>
+          <div class="ng-slots">
+            <% count.times do |i| %>
+              <div class="ng-slot" data-setup-target="slot" data-kind="<%= kind %>" data-index="<%= i %>"
+                   data-action="dragover->setup#dragOver dragleave->setup#dragLeave drop->setup#drop">
+                <div class="ng-face" data-face></div>
+                <button type="button" class="ng-remove" data-action="setup#remove" aria-label="Remove" title="Remove"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+              </div>
+            <% end %>
+          </div>
+          <p class="ng-hint"><%= kind == "goals" ? "Castles, Palaces and Capitol are added when they are on the board." : "Random tasks are added until there is one per Crossroads board." %></p>
+        </section>
+      <% end %>
+    </div>
   </div>
 
-  <div>
-    <%= form.submit %>
-  </div>
+  <div data-setup-target="inputs" hidden></div>
+
+  <footer class="ng-bar">
+    <span data-setup-target="problem" role="status"></span>
+    <%= form.submit data: { setup_target: "submit" } %>
+  </footer>
 <% end %>
