@@ -110,6 +110,39 @@ section#log-chat {
     display: none;
 }
 
+#log-chat #notes {
+    flex: var(--notes-flex, var(--chat-flex, 1)); /* never resized: as big as chat */
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+#log-chat #notes.minimized {
+    flex: 0 0 auto;
+}
+
+#log-chat #notes.minimized textarea {
+    display: none;
+}
+
+#notes output {
+    font-size: 0.75em;
+    opacity: 0.7;
+}
+
+/* Looks like the log's system messages, upright. */
+#notes textarea {
+    flex: 1;
+    min-height: 0;
+    margin: 1px;
+    padding: 1px;
+    border: 0;
+    resize: none;
+    font: inherit;
+    color: inherit;
+    background-color: oklch(from gray l c h / 60%);
+}
+
 .chat-header {
     display: flex;
     align-items: center;
@@ -2295,6 +2328,15 @@ section#log-chat {
 
     #log-chat .divider {
         touch-action: none;
+    }
+
+    /* Open notes take over the panel. */
+    #log-chat:has(#notes:not(.minimized)) > :not(#notes) {
+        display: none;
+    }
+
+    #log-chat .notes-divider {
+        display: none;
     }
 }
 

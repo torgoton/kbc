@@ -2,6 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 
 const MINIMIZED_KEY = "kbc_chat_minimized"
 const CHAT_FLEX_KEY = "kbc_chat_flex"
+const PANES = ["log", "chat", "notes"] // element ids, top to bottom
 // Keep in step with the phone @media block in game_board.css.
 const PHONE = "(max-width: 600px), (max-height: 500px)"
 
@@ -40,24 +41,37 @@ export default class extends Controller {
     if (this.hasInputTarget) this.inputTarget.value = ""
   }
 
+  // A divider trades height between the pane below it and the nearest open pane above it.
   startDrag(event) {
     event.preventDefault()
     const container = this.element
+    const below = event.currentTarget.nextElementSibling
+    let above = event.currentTarget.previousElementSibling
+    while (above && (!PANES.includes(above.id) || above.classList.contains("minimized"))) {
+      above = above.previousElementSibling
+    }
+    if (!above || below.classList.contains("minimized")) return
+
+    // Every open pane's share becomes its height, so that they are all in the same unit.
+    const open = [...container.children].filter(el => PANES.includes(el.id) && !el.classList.contains("minimized"))
+    const heights = open.map(el => el.offsetHeight)
+    const setFlex = (pane, height) => container.style.setProperty(`--${pane.id}-flex`, height)
+    open.forEach((pane, i) => setFlex(pane, heights[i]))
+
+    const startY = event.clientY
+    const start = above.offsetHeight
+    const total = start + below.offsetHeight
     const onMove = (moveEvent) => {
-      const rect = container.getBoundingClientRect()
-      const offset = moveEvent.clientY - rect.top
-      const logFlex = Math.min(Math.max(offset, 40), rect.height - 40)
-      const chatFlex = rect.height - logFlex
-      container.style.setProperty("--log-flex", logFlex)
-      container.style.setProperty("--chat-flex", chatFlex)
+      const height = Math.min(Math.max(start + moveEvent.clientY - startY, 40), total - 40)
+      setFlex(above, height)
+      setFlex(below, total - height)
     }
     const onUp = () => {
       document.removeEventListener("pointermove", onMove)
       document.removeEventListener("pointerup", onUp)
-      localStorage.setItem(CHAT_FLEX_KEY, JSON.stringify({
-        log: container.style.getPropertyValue("--log-flex"),
-        chat: container.style.getPropertyValue("--chat-flex")
-      }))
+      localStorage.setItem(CHAT_FLEX_KEY, JSON.stringify(Object.fromEntries(
+        PANES.map(id => [id, container.style.getPropertyValue(`--${id}-flex`)])
+      )))
     }
     document.addEventListener("pointermove", onMove)
     document.addEventListener("pointerup", onUp)
@@ -73,9 +87,10 @@ export default class extends Controller {
     const saved = localStorage.getItem(CHAT_FLEX_KEY)
     if (!saved) return
     try {
-      const { log, chat } = JSON.parse(saved)
-      if (log) this.element.style.setProperty("--log-flex", log)
-      if (chat) this.element.style.setProperty("--chat-flex", chat)
+      const split = JSON.parse(saved)
+      for (const id of PANES) {
+        if (split[id]) this.element.style.setProperty(`--${id}-flex`, split[id])
+      }
     } catch (e) {
       // ponytail: malformed localStorage value, fall back to default split
     }
@@ -89,7 +104,7 @@ export default class extends Controller {
     if (this.hasMessagesTarget) {
       this.messagesTarget.scrollTop = this.messagesTarget.scrollHeight
     }
-    if (this.panelTarget.classList.contains("minimized") || this._closedOnPhone()) {
+    if (this._chatHidden()) {
       this.unreadCount += newMessages
       this._showBadge()
     }
@@ -100,9 +115,14 @@ export default class extends Controller {
     return matchMedia(PHONE).matches && !document.getElementById("game-area")?.classList.contains("log-open")
   }
 
-  // Called by the 💬 toggle (gameboard.js) when the panel opens.
+  // Called when the 💬 toggle (gameboard.js) opens the panel, and when the notes are collapsed.
   panelOpened() {
-    if (!this.panelTarget.classList.contains("minimized")) this._clearBadge()
+    if (!this._chatHidden()) this._clearBadge()
+  }
+
+  // Minimized, in a closed panel, or covered by the notes (which take over a phone's panel).
+  _chatHidden() {
+    return this.panelTarget.classList.contains("minimized") || this._closedOnPhone() || this.panelTarget.offsetParent === null
   }
 
   _showBadge() {

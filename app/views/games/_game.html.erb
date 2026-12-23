@@ -40,7 +40,7 @@
     <aside>
       <%= render partial: "games/players", locals: { game:, view:, scores: } %>
     </aside>
-    <section id="log-chat" data-controller="chat" data-action="log-opened->chat#panelOpened">
+    <section id="log-chat" data-controller="chat" data-action="log-opened->chat#panelOpened notes:collapsed->chat#panelOpened">
       <div id="log" data-chat-target="log">
         <%= render partial: "games/log", locals: { game: } %>
       </div>
@@ -48,5 +48,11 @@
       <div id="chat" data-chat-target="panel">
         <%= render partial: "games/chat", locals: { game:, my_player: } %>
       </div>
+      <% if my_player %>
+        <div class="divider notes-divider" data-action="pointerdown->chat#startDrag"></div>
+        <div id="notes" class="minimized" data-controller="notes" data-notes-url-value="<%= game_notes_path(game) %>">
+          <%= render "games/notes", my_player: %>
+        </div>
+      <% end %>
     </section>
 </div>

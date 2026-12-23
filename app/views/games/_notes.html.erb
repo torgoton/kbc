@@ -1,0 +1,7 @@
+<div class="chat-header">
+  <span class="chat-title">Notes</span>
+  <output data-notes-target="status"></output>
+  <button type="button" class="chat-minimize-btn" aria-label="Toggle notes" data-action="notes#toggle">&#9650;</button>
+</div>
+<%= text_area_tag :notes, my_player.notes, id: nil, maxlength: 2_000, aria: { label: "Private notes" },
+      data: { notes_target: "text", action: "input->notes#changed blur->notes#save" } %>

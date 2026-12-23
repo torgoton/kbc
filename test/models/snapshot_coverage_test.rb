@@ -18,7 +18,8 @@ class SnapshotCoverageTest < ActiveSupport::TestCase
     "id" => "identity", "created_at" => "bookkeeping", "updated_at" => "bookkeeping", "game_id" => "identity",
     "user_id" => "identity", "order" => "identity", "clock_started_at" => "the clock does not rewind",
     "time_remaining_ms" => "the clock does not rewind", "rating_before" => "end of game only",
-    "rating_after" => "end of game only", "resigned_at" => "lifecycle"
+    "rating_after" => "end of game only", "resigned_at" => "lifecycle",
+    "notes" => "private jottings, not game state"
   }.freeze
 
   test "every games column is restored by undo or deliberately not" do
