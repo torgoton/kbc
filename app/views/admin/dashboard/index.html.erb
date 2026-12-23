@@ -3,6 +3,41 @@
   <%= link_to "Dashboard", dashboard_path %>
 
   <div class="dashboard-section">
+    <h2>Games</h2>
+    <p id="admin-pending-users">Users awaiting approval: <%= @pending_users %></p>
+    <p id="admin-failed-jobs">Failed background jobs: <%= @failed_jobs %></p>
+    <p id="admin-games-in-progress">Games in progress: <%= @games_in_progress %></p>
+    <p id="admin-stalled-games">
+      Stalled (no move in 3+ days):
+      <%= @stalled_game_ids.map { |id| "##{id}" }.to_sentence.presence || "None" %>
+    </p>
+
+    <p id="admin-last-move">
+      Last move:
+      <% if @last_move %>
+        game #<%= @last_move.game_id %> by <%= @last_move.game_player&.player&.handle %>,
+        <time datetime="<%= @last_move.updated_at.iso8601 %>" data-controller="local-time"><%= @last_move.updated_at %></time>
+        (<%= time_ago_in_words(@last_move.updated_at) %> ago)
+      <% else %>
+        No moves yet
+      <% end %>
+    </p>
+
+    <h3>Moves per day (UTC)</h3>
+    <% if @moves_per_day.any? %>
+      <% peak = @moves_per_day.values.max %>
+      <div id="admin-moves-chart" role="img" aria-label="Moves per day, peak <%= peak %>">
+        <% @moves_per_day.reverse_each do |day, count| %>
+          <div class="<%= class_names("bar", some: count > 0) %>" title="<%= day %>: <%= count %>" style="height: <%= (100.0 * count / peak).round(1) %>%"></div>
+        <% end %>
+      </div>
+      <p><%= @moves_per_day.keys.first %> to <%= @moves_per_day.keys.last %>, peak <%= peak %> per day</p>
+    <% else %>
+      <p>No moves to chart.</p>
+    <% end %>
+  </div>
+
+  <div class="dashboard-section">
     <h2>Latest announcements</h2>
     <% if @announcements.any? %>
       <ul>
