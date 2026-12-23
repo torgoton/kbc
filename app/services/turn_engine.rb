@@ -979,7 +979,7 @@ class TurnEngine
   # first deliberate move of the game: free thinking time before that.
   def log_turn_start(game_player)
     record_move(action: "turn_start", deliberate: false, reversible: false, game_player: nil, # system entry
-                payload: { "hand" => game_player.hand }, message: game_player.reveal_message)
+                payload: { "hand" => game_player.hand }, message: game_player.reveal_message(@game.round_number))
   end
 
   def record_move(action:, deliberate:, reversible:, message: nil, game_player: :current, from: nil, to: nil, payload: nil)

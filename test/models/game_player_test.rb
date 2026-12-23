@@ -323,11 +323,16 @@ class GamePlayerTest < ActiveSupport::TestCase
     handle = users(:chris).handle
 
     gp.hand = %w[C]
-    assert_equal "#{handle} reveals a Canyon card", gp.reveal_message
+    assert_equal "Round 1: #{handle} reveals a Canyon card", gp.reveal_message(1)
     gp.hand = %w[C D]
-    assert_equal "#{handle} reveals Canyon and Desert cards", gp.reveal_message
+    assert_equal "Round 1: #{handle} reveals Canyon and Desert cards", gp.reveal_message(1)
     gp.hand = [ "C", "DB", "C" ]
-    assert_equal "#{handle} reveals Canyon, Desert / Swamp, and Canyon cards", gp.reveal_message
+    assert_equal "Round 1: #{handle} reveals Canyon, Desert / Swamp, and Canyon cards", gp.reveal_message(1)
+  end
+
+  test "round_number advances once every player has had a turn" do
+    game = Game.new(game_players: [ GamePlayer.new, GamePlayer.new ])
+    assert_equal [ 1, 1, 2 ], [ 0, 1, 2 ].map { |n| game.tap { it.turn_number = n }.round_number }
   end
 
   # --- Coverage gaps: no-match tile updates, wagon supply, piece dispatch ---

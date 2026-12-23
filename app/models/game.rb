@@ -606,6 +606,11 @@ class Game < ApplicationRecord
     }
   end
 
+  # 1-based; a round is one turn per player. turn_number is 0-based.
+  def round_number
+    turn_number / game_players.size + 1
+  end
+
   # Per-round score totals ({ "0" => 12, ... }), one entry per completed round.
   # Missing ones are derived from move snapshots on first call and stored.
   def score_history
@@ -1085,7 +1090,7 @@ class Game < ApplicationRecord
       order: move_count,
       action: "turn_start", # system entry: no game_player
       payload: { "hand" => current_player.hand },
-      message: current_player.reveal_message,
+      message: current_player.reveal_message(round_number),
       deliberate: false,
       reversible: false
     )

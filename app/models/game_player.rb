@@ -38,11 +38,11 @@ class GamePlayer < ApplicationRecord
 
   scope :in_player_order, -> { order(order: :asc) }
 
-  # Game-log line for the start of this player's turn: "Chris reveals a Canyon card".
-  def reveal_message
+  # Game-log line for the start of this player's turn: "Round 1: Chris reveals a Canyon card".
+  def reveal_message(round)
     names = Array(hand).map { |c| Boards::Board.card_name(c) }
     list = names.size > 2 ? "#{names[0..-2].join(', ')}, and #{names.last}" : names.join(" and ")
-    "#{player.handle} reveals #{names.one? ? "a #{list} card" : "#{list} cards"}"
+    "Round #{round}: #{player.handle} reveals #{names.one? ? "a #{list} card" : "#{list} cards"}"
   end
 
   # Terrains the hand offers. A card is one terrain letter, or two for a Marshlands
