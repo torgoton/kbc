@@ -1,21 +1,3 @@
-.display-box {
-    background-color: inherit;
-    filter: drop-shadow(-20px 20px 20px black);
-    font-size: 250%;
-    margin: 30px auto;
-    padding: 30px;
-    text-align: center;
-    width: 50%;
-}
-
-.display-box a {
-    color: white;
-}
-
-.display-box h1 {
-    margin: 0;
-}
-
 .home-title {
     font-size: 4rem;
     text-align: center;
@@ -50,19 +32,12 @@
 }
 
 .home-auth-panel form {
+    justify-items: center;
+}
+
+#sign-in-panel > a {
+    display: block;
     text-align: center;
-}
-
-#sign-in-panel input {
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 20rem;
-}
-
-#sign-up-panel input {
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 20rem;
 }
 
 .home-about-link {
@@ -72,7 +47,11 @@
 @media (max-width: 700px) {
     .home-auth-grid {
         grid-template-columns: 1fr;
+        margin: 1rem auto;
+        gap: 0.5rem;
     }
+    .home-auth-panel { padding: 0.5rem; }
+    .home-title { font-size: 2.5rem; }
 
     .home-auth-grid::before {
         display: none;

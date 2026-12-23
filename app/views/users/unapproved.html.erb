@@ -3,7 +3,7 @@
 <div class="fancy-box">
   <h1>KBC</h1>
   <div class="fancy-section">
-    <p style="color: green"><%= notice %></p>
+    <%= tag.p(notice, class: "flash-notice") if notice %>
 
     <div class="wordy">
         <p>Your account has not yet been approved</p>

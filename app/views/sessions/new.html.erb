@@ -1,26 +1,29 @@
 <%= render "fancy" %>
 
-<div class="display-box">
-  <%= tag.div(flash[:alert], style: "color:red") if flash[:alert] %>
-  <%= tag.div(flash[:notice], style: "color:green") if flash[:notice] %>
+<div class="fancy-box">
+  <h1>Sign in</h1>
 
-  <%= form_with url: session_path do |form| %>
-    <%= form.email_field :email_address,
-      required: true,
-      autofocus: true,
-      autocomplete: "username",
-      placeholder: "Enter your email address",
-      value: params[:email_address]
-    %><br>
-    <%= form.password_field :password,
-      required: true,
-      autocomplete: "current-password",
-      placeholder: "Enter your password",
-      maxlength: ActiveModel::SecurePassword::MAX_PASSWORD_LENGTH_ALLOWED
-    %><br>
-    <%= form.submit "Sign In" %>
-  <% end %>
-  <br>
+  <div class="fancy-section">
+    <%= tag.div(flash[:alert], class: "flash-alert") if flash[:alert] %>
+    <%= tag.div(flash[:notice], class: "flash-notice") if flash[:notice] %>
 
-  <%= link_to "Forgot password?", new_password_path %>
+    <%= form_with url: session_path do |form| %>
+      <%= form.email_field :email_address,
+        required: true,
+        autofocus: true,
+        autocomplete: "username",
+        placeholder: "Enter your email address",
+        value: params[:email_address]
+      %>
+      <%= form.password_field :password,
+        required: true,
+        autocomplete: "current-password",
+        placeholder: "Enter your password",
+        maxlength: ActiveModel::SecurePassword::MAX_PASSWORD_LENGTH_ALLOWED
+      %>
+      <%= form.submit "Sign In" %>
+    <% end %>
+
+    <p><%= link_to "Forgot password?", new_password_path %></p>
+  </div>
 </div>

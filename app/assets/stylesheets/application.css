@@ -13,6 +13,7 @@
     --clr-ds-table: #004d00; /* the color of the "table" */
     --clr-ds-text: white;
     --clr-ds-link: #cccc00;
+    --clr-ds-accent: #f2cf4a;
 
     /* Terrain colors */
     --clr-ter-b: #ff8800;

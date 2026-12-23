@@ -5,7 +5,7 @@
     --ng-raised: #16392690;
     --ng-line: #ffffff1f;
     --ng-muted: #b3c7ba;
-    --ng-accent: #f2cf4a;
+    --ng-accent: var(--clr-ds-accent);
     --ng-radius: 12px;
     background: var(--ng-bg);
 }

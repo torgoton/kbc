@@ -2,8 +2,8 @@
   <% if announcement.errors.any? %>
     <div class="flash-alert"><%= announcement.errors.full_messages.to_sentence %></div>
   <% end %>
-  <div><%= form.label :title %><%= form.text_field :title %></div>
+  <div class="field"><%= form.label :title %><%= form.text_field :title %></div>
   <div><%= form.label :body %><%= form.rich_text_area :body %></div>
-  <div><%= form.label :pinned %><%= form.check_box :pinned %></div>
+  <div class="check-row"><%= form.check_box :pinned %><%= form.label :pinned %></div>
   <div><%= form.submit %></div>
 <% end %>

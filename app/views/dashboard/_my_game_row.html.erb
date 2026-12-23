@@ -22,6 +22,6 @@
     <div class="game-options">Invited: <%= game.invited_user.handle %></div>
   <% end %>
   <% if game.waiting? && game.opener == viewer %>
-    <%= button_to "Cancel table", cancel_game_path(game), data: { turbo_confirm: "Cancel this table?" } %>
+    <%= button_to "Cancel table", cancel_game_path(game), class: "quiet", data: { turbo_confirm: "Cancel this table?" } %>
   <% end %>
 </div>
