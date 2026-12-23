@@ -1,6 +1,6 @@
 <h2>Real-Time Tables</h2>
 <% if games.any? %>
-  <table>
+  <table class="waiting-tables">
     <% games.each do |game| %>
       <tr>
         <td><%= button_to "Join", join_game_path(game) %></td>

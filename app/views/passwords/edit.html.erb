@@ -1,9 +1,15 @@
-<h1>Update your password</h1>
+<%= render "fancy" %>
 
-<%= tag.div(flash[:alert], style: "color:red") if flash[:alert] %>
+<div class="fancy-box">
+  <h1>Update your password</h1>
 
-<%= form_with url: password_path(params[:token]), method: :put do |form| %>
-  <%= form.password_field :password, required: true, autocomplete: "new-password", placeholder: "Enter new password", maxlength: ActiveModel::SecurePassword::MAX_PASSWORD_LENGTH_ALLOWED %><br>
-  <%= form.password_field :password_confirmation, required: true, autocomplete: "new-password", placeholder: "Repeat new password", maxlength: ActiveModel::SecurePassword::MAX_PASSWORD_LENGTH_ALLOWED %><br>
-  <%= form.submit "Save" %>
-<% end %>
+  <div class="fancy-section">
+    <%= tag.div(flash[:alert], class: "flash-alert") if flash[:alert] %>
+
+    <%= form_with url: password_path(params[:token]), method: :put do |form| %>
+      <%= form.password_field :password, required: true, autocomplete: "new-password", placeholder: "Enter new password", maxlength: ActiveModel::SecurePassword::MAX_PASSWORD_LENGTH_ALLOWED %>
+      <%= form.password_field :password_confirmation, required: true, autocomplete: "new-password", placeholder: "Repeat new password", maxlength: ActiveModel::SecurePassword::MAX_PASSWORD_LENGTH_ALLOWED %>
+      <%= form.submit "Save" %>
+    <% end %>
+  </div>
+</div>

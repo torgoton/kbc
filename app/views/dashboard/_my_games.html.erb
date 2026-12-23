@@ -2,9 +2,7 @@
 <h2><%= local_assigns[:title] || "My Games" %></h2>
 <% games.each do |game| %>
   <%= render "dashboard/my_game_row", game:, viewer: %>
-  <br/>
 <% end %>
 <% unless local_assigns[:title] %>
-  <br/>
-  <h3><%= link_to "Open a new table", new_game_path %></h3>
+  <p><%= link_to "Open a new table", new_game_path, class: "button" %></p>
 <% end %>

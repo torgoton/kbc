@@ -1896,8 +1896,14 @@ button.temple-piece.selected {
     margin: 0;
     padding: 0;
     min-width: 200px;
+    max-height: calc(100dvh - 2.5rem); /* longer than a phone on its side */
+    overflow-y: auto;
     z-index: 100;
 }
+
+/* Taps count over the whole height of the bar. */
+.hamburger-btn { position: relative; }
+.hamburger-btn::after { content: ""; position: absolute; inset: -0.6rem; }
 
 .hamburger-menu.hidden { display: none; }
 
@@ -1908,7 +1914,7 @@ button.temple-piece.selected {
 .hamburger-menu button {
     display: block;
     width: 100%;
-    padding: 0.6em 1em;
+    padding: 0.85em 1em;
     color: var(--clr-ds-text);
     text-decoration: none;
     background: none;

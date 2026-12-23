@@ -1,8 +1,8 @@
 #profile-account dl {
   display: grid;
-  grid-template-columns: max-content auto;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 0.25rem 1rem;
-  dd { margin: 0; }
+  dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 }
 
 .save-bar {
@@ -48,4 +48,25 @@
   th, td { border: 1px solid black; padding: 0.25rem 0.75rem; }
   td { text-align: center; }
   tbody th { text-align: left; font-weight: normal; }
+}
+
+#profile-password label { display: block; margin-top: 0.75rem; }
+#profile-defaults fieldset { border: 1px solid #ffffff40; border-radius: 8px; margin: 0; min-width: 0; }
+
+@media (max-width: 700px) {
+  /* The one row of numbers turned on its side: label, then value. */
+  #profile-stats table { display: flex; }
+  #profile-stats :is(thead, tbody) { flex: 1; }
+  #profile-stats tr { display: flex; flex-direction: column; }
+  #profile-stats :is(th, td) { padding: 0.4rem 0.75rem; border-width: 0 0 1px; border-color: #ffffff26; text-align: left; }
+  #profile-stats td { text-align: right; }
+
+  /* The chart shrinks to about half size, so its text doubles. */
+  .rating-chart { font-size: 21px; overflow: visible; }
+  .rating-chart .axis-title[transform] { display: none; }
+
+  /* SMS and Pushover can't be chosen yet; the note below the table mentions them. */
+  .notification-table { width: 100%; }
+  .notification-table tr > :nth-child(n + 4) { display: none; }
+  .notification-table :is(th, td) { padding: 0.6rem 0.5rem; }
 }

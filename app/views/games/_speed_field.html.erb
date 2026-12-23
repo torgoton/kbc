@@ -1,5 +1,5 @@
 <%# Speed, with its help. Locals: defaults; limit_realtime (New Game only: the table limit must not rewrite a saved default). %>
-<div>
+<div class="field">
   <label for="game_speed">Speed</label>
   <% realtime_full = local_assigns[:limit_realtime] && Current.user.realtime_table_limit_reached? %>
   <%= select_tag "game[speed]", options_for_select([
@@ -9,7 +9,7 @@
         [ "Normal — 10 min + 60 s/turn", "normal" ]
       ], selected: (defaults["speed"] unless realtime_full && defaults["speed"] == "realtime"),
          disabled: ("realtime" if realtime_full)), id: "game_speed" %>
-  <button type="button" onclick="this.nextElementSibling.showModal()" aria-label="What is a timed game?">?</button>
+  <button type="button" class="quiet" onclick="this.nextElementSibling.showModal()" aria-label="What is a timed game?">?</button>
   <dialog>
     <h3>Timed games</h3>
     <p>Each player gets a time bank that only drains on their own turn, plus a small increment credited each time they end their turn (Fischer clock) — so slow play only costs the slow player.</p>

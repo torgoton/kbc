@@ -1,6 +1,29 @@
-.game-row {
-    position: relative;
+/* The pulsing dot has its own column, so every row's text lines up. */
+div.game-row {
+    display: grid;
+    grid-template-columns: 1.25rem minmax(0, 1fr);
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #ffffff26;
+
+    > * { grid-column: 2; }
+    > .pulser { grid-column: 1; grid-row: 1; padding: 0.35rem 0; }
+    > a { padding: 0.35rem 0; line-height: 1.4; }
+    .game-options { margin-left: 0; }
 }
+
+a.game-row { display: block; padding: 0.6rem 0 0.1rem; line-height: 1.4; }
+
+/* Tables waiting for a player */
+.waiting-tables {
+    width: 100%;
+    border-spacing: 0;
+    td { padding: 0.5rem 0; border-bottom: 1px solid #ffffff26; }
+    td:first-child { width: 1%; padding-right: 0.75rem; }
+    .game-options { margin-left: 0; }
+}
+
+.dashboard-box > a, .dashboard-section > a:not(.game-row), .announcement-headline { display: inline-block; padding: 0.35rem 0; }
+.announcement-headline { display: block; }
 
 .game-options {
     margin-left: 1.5em;
@@ -12,14 +35,16 @@
 }
 
 @keyframes turn-pulse {
-    0%, 100% { opacity: 1.0; transform: translateY(-50%) scale(1);    }
-    50%      { opacity: 0.4; transform: translateY(-50%) scale(0.65); }
+    0%, 100% { opacity: 1.0; transform: scale(1);    }
+    50%      { opacity: 0.4; transform: scale(0.65); }
 }
 
 .dashboard-box {
     background-color: var(--clr-ds-table);
     border-radius: 15px;
-    filter: drop-shadow(-20px 20px 20px black);
+    box-shadow: -20px 20px 40px black;
+    position: relative;
+    z-index: 1; /* over the dashboard's hexagons, under the menu */
     width: 80%;
     margin: 20px auto;
     padding: 1rem;
@@ -28,7 +53,6 @@
 .dashboard-section {
   border: black 2px solid;
   border-radius: 10px;
-  filter: drop-shadow(-20px 20px 20px black);
   margin: 1rem;
   padding: 1rem;
   width: auto;
@@ -61,4 +85,36 @@
   th, td { border: 1px solid black; padding: 0.25rem 0.75rem; }
   td:first-child { text-align: center; }
   form { margin: 0; }
+}
+
+@media (hover: none) {
+  #notable-games a, #admin-users a { display: block; padding: 0.6rem 0; }
+  .announcement-headline { padding: 0.75rem 0; }
+  .dashboard-box > a, .dashboard-section > a:not(.game-row) { padding: 0.75rem 0; }
+}
+
+@media (max-width: 1000px) {
+  .dashboard-box { width: calc(100% - 32px); }
+  .dashboard-section { margin: 1rem 0; }
+}
+
+@media (max-width: 700px) {
+  .dashboard-box {
+    width: 100%;
+    margin: 0;
+    padding: 0.75rem;
+    border-radius: 0;
+    box-shadow: none;
+    min-height: calc(100dvh - 2.5rem); /* under the menu bar */
+    h1 { font-size: 1.75rem; margin: 0.5rem 0; }
+  }
+  .dashboard-section { padding: 0.75rem; margin: 0.75rem 0; }
+
+  /* Wide tables scroll sideways, with who it is about kept in view. */
+  #top-players table, #admin-users table { display: block; overflow-x: auto; }
+  #top-players td:first-child, #top-players th:first-child { position: sticky; left: 0; background: var(--clr-ds-table); }
+  #notable-games {
+    th, td { padding: 0.4rem; }
+    a { overflow-wrap: anywhere; }
+  }
 }

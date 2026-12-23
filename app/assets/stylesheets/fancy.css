@@ -44,9 +44,8 @@
   margin: 0;
 }
 
-.fancy-box input {
-  font-size: 1.5rem;
-}
+.fancy-box form { display: grid; gap: 0.75rem; justify-items: start; }
+.fancy-box form > div:not([style]) { display: contents; }
 
 .fancy-hexfield {
   font-size: 0;
@@ -80,4 +79,11 @@
   margin: 1rem;
   padding: 1rem;
   width: auto;
+}
+
+.fancy-box a { display: inline-block; padding: 0.5rem 0; }
+
+@media (max-width: 700px) {
+  .fancy-box { width: calc(100% - 24px); margin: 12px auto; padding: 0.5rem; font-size: 1.125rem; }
+  .fancy-section { margin: 0.5rem; padding: 0.75rem; }
 }

@@ -26,7 +26,7 @@
 
     <% if owner %>
       <p>Waiting for <%= @game.invited_user&.handle || "an opponent" %>.</p>
-      <%= button_to "Cancel table", cancel_game_path(@game), data: { turbo_confirm: "Cancel this table?" } %>
+      <%= button_to "Cancel table", cancel_game_path(@game), class: "quiet", data: { turbo_confirm: "Cancel this table?" } %>
     <% else %>
       <p>Ratings: you <%= rating_badge(Current.user) %>, <%= @opener.handle %> <%= rating_badge(@opener) %></p>
       <% if @game.joinable_by?(Current.user) %>
@@ -37,7 +37,7 @@
         <p><%= "#{@opener.handle} isn't available right now. Try again shortly." %></p>
       <% end %>
       <% if @game.invited_user_id == Current.user.id %>
-        <%= button_to "Decline", decline_game_path(@game) %>
+        <%= button_to "Decline", decline_game_path(@game), class: "quiet" %>
       <% end %>
     <% end %>
 

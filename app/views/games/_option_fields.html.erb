@@ -3,30 +3,30 @@
 
   <fieldset>
     <legend>Expansions</legend>
-    <label><input type="checkbox" checked disabled> Base game</label><br>
+    <label class="check-row"><input type="checkbox" checked disabled> Base game</label>
       <% Game::EXPANSIONS.each do |key, exp| %>
-        <label>
+        <label class="check-row">
           <%= check_box_tag "game[options][expansions][]", key, exp[:enabled] && defaults["expansions"].include?(key),
                 disabled: !exp[:enabled], id: "game_options_expansions_#{key}",
                 onchange: { "nomads" => "document.getElementById('game_options_nomads_sword').disabled = !this.checked",
                             "marshlands" => "document.querySelectorAll('input[name=\\'game[options][temple]\\']').forEach(r => r.disabled = !this.checked)" }[key] %>
           <%= exp[:label] %>
-        </label><br>
+        </label>
         <% if key == "nomads" %>
-          <label style="margin-left: 1.5em">
+          <label class="check-row nested">
             <%= hidden_field_tag "game[options][nomads_sword]", "0", id: nil %>
             <%= check_box_tag "game[options][nomads_sword]", "1", defaults["nomads_sword"], id: "game_options_nomads_sword",
                   disabled: !defaults["expansions"].include?("nomads") %>
             Include Sword
-          </label><br>
+          </label>
         <% end %>
         <% if key == "marshlands" %>
-          <span style="margin-left: 1.5em">Temple:
+          <div class="check-row nested">Temple:
             <% Game::TEMPLE_CHOICES.each do |choice| %>
-              <label><%= radio_button_tag "game[options][temple]", choice, choice == defaults["temple"], disabled: !defaults["expansions"].include?("marshlands"), id: "game_options_temple_#{choice}" %> <%= choice.capitalize %></label>
+              <label class="check-row"><%= radio_button_tag "game[options][temple]", choice, choice == defaults["temple"], disabled: !defaults["expansions"].include?("marshlands"), id: "game_options_temple_#{choice}" %> <%= choice.capitalize %></label>
             <% end %>
-          </span><br>
+          </div>
         <% end %>
       <% end %>
-    <%= render "games/decree_field", defaults: %>
+    <div class="field"><%= render "games/decree_field", defaults: %></div>
   </fieldset>
