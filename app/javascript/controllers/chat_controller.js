@@ -4,7 +4,7 @@ const MINIMIZED_KEY = "kbc_chat_minimized"
 const CHAT_FLEX_KEY = "kbc_chat_flex"
 const PANES = ["log", "chat", "notes"] // element ids, top to bottom
 // Keep in step with the phone @media block in game_board.css.
-const PHONE = "(max-width: 600px), (max-height: 500px)"
+export const PHONE = "(max-width: 600px), (max-height: 500px)"
 
 export default class extends Controller {
   static targets = ["log", "divider", "panel", "messages", "composer", "input", "badge"]

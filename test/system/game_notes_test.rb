@@ -76,6 +76,40 @@ class GameNotesTest < ApplicationSystemTestCase
     assert_no_selector "#log-toggle-badge"
   end
 
+  test "leaving while an earlier save is stuck still saves the latest text" do
+    open_game
+    toggle_notes
+    page.execute_script(<<~JS)
+      const real = window.fetch
+      let stuck = false
+      window.fetch = (...args) => {
+        if (stuck) return real(...args)
+        stuck = true
+        return new Promise(() => {})
+      }
+    JS
+    type "one"
+    page.execute_script("document.querySelector('#notes textarea').blur()")
+    type " two"
+    page.execute_script("document.querySelector('#notes textarea').blur()")
+    visit dashboard_path
+
+    assert_selector "h1", text: "Dashboard"
+    assert_eventually { @chris.reload.notes == "one two" }
+  end
+
+  test "on a phone notes start minimized again after a reload, so chat is what opens" do
+    page.driver.browser.manage.window.resize_to(390, 844)
+    open_game
+    find("#log-toggle").click
+    toggle_notes
+    visit game_path(@game)
+    find("#log-toggle").click
+
+    assert_selector "#notes.minimized"
+    assert_selector "#chat"
+  end
+
   private
 
   def open_game
