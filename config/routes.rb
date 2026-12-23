@@ -94,6 +94,7 @@ Rails.application.routes.draw do
     end
 
     resources :chat_messages, only: [ :create ]
+    resource :notes, only: :update
   end
 
   get "home/index"

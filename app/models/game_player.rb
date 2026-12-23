@@ -6,6 +6,7 @@
 #  bonus_scores      :jsonb            not null
 #  clock_started_at  :datetime
 #  hand              :json
+#  notes             :text
 #  order             :integer
 #  rating_after      :integer
 #  rating_before     :integer
@@ -35,6 +36,8 @@ class GamePlayer < ApplicationRecord
 
   has_many :moves, dependent: :destroy
   has_many :chat_messages, dependent: :destroy
+
+  validates :notes, length: { maximum: 2_000 }
 
   scope :in_player_order, -> { order(order: :asc) }
 

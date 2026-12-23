@@ -6,6 +6,7 @@
 #  bonus_scores      :jsonb            not null
 #  clock_started_at  :datetime
 #  hand              :json
+#  notes             :text
 #  order             :integer
 #  rating_after      :integer
 #  rating_before     :integer
