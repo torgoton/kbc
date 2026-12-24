@@ -4,8 +4,9 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 const PIECE = ".hex-settlement, .hex-scout, .hex-wall"
 
 // Plays back what happened since my last turn, on the live board. The server sends each move's
-// changed hexes already drawn; the live hexes they stand in for are kept, and put back by stop().
-// Anything that touches the real board (a broadcast, a click on it) stops the replay first.
+// changed hexes and panel parts already drawn; the live ones they stand in for are kept, and put
+// back by stop(). Anything that touches the real game (a broadcast, a click on the board) stops
+// the replay first.
 export default class extends Controller {
   static values = { url: String, animate: Boolean }
 
@@ -15,7 +16,7 @@ export default class extends Controller {
     this.events = new AbortController()
     const { signal } = this.events
     document.addEventListener("turbo:before-stream-render", (e) => {
-      if (/^(board|map-cell-)/.test(e.target.getAttribute("target") || "")) this.stop()
+      if (/^(board|map-cell-|game_player_)/.test(e.target.getAttribute("target") || "")) this.stop()
     }, { signal })
     document.addEventListener("turbo:before-cache", () => this.stop(), { signal })
     document.getElementById("board")?.addEventListener("click", () => this.stop(), { signal, capture: true })
@@ -34,15 +35,18 @@ export default class extends Controller {
     try {
       const response = await fetch(this.urlValue, { headers: { Accept: "application/json" } })
       if (!response.ok) throw new Error(response.status)
-      const { start, steps } = await response.json()
+      const { start, panels, steps } = await response.json()
       if (run !== this.run) return
       document.getElementById("board-viewport")?.dispatchEvent(new CustomEvent("board-fit"))
       start.forEach(html => this.swap(html))
+      this.swapPanels(panels)
       await wait(800)
       for (const step of steps) {
         if (run !== this.run) return
         await this.play(step)
-        await wait(this.moving ? 300 : 1000)
+        if (run !== this.run) return
+        this.swapPanels(step.panels) // once the pieces have landed
+        await wait(this.moving && step.hexes.length ? 300 : 1000)
       }
       await wait(500)
       if (run === this.run) this.stop()
@@ -61,7 +65,7 @@ export default class extends Controller {
     this.run = null
     run.animations.forEach(animation => animation.cancel())
     run.flyers.forEach(flyer => flyer.remove())
-    this.live.forEach((hex, id) => document.getElementById(id)?.replaceWith(hex))
+    this.live.forEach((el, selector) => document.querySelector(selector)?.replaceWith(el))
     this.live.clear()
     this.unmark()
     this.element.textContent = this.label
@@ -123,10 +127,23 @@ export default class extends Controller {
 
   swap(html) {
     const hex = this.parse(html)
-    const shown = document.getElementById(hex.id)
+    this.standIn(`#${hex.id}`, hex)
+  }
+
+  // Inert: a tile as it was then must not be playable now.
+  swapPanels(panels) {
+    for (const [selector, html] of Object.entries(panels)) {
+      const part = this.parse(html)
+      part.inert = true
+      this.standIn(selector, part)
+    }
+  }
+
+  standIn(selector, el) {
+    const shown = document.querySelector(selector)
     if (!shown) return
-    if (!this.live.has(hex.id)) this.live.set(hex.id, shown)
-    shown.replaceWith(hex)
+    if (!this.live.has(selector)) this.live.set(selector, shown)
+    shown.replaceWith(el)
   }
 
   // [hex id, tile] when this change takes a tile off the hex: its count drops, or it was the last.

@@ -12,7 +12,7 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
 
   test "replay is JSON for a player, and not found for anyone else" do
     get replay_game_url(games(:game2player))
-    assert_equal({ "start" => [], "steps" => [] }, response.parsed_body)
+    assert_equal({ "start" => [], "panels" => {}, "steps" => [] }, response.parsed_body)
 
     get replay_game_url(games(:paula_jules_game))
     assert_response :not_found

@@ -11,10 +11,13 @@ class TurnReplaySystemTest < ApplicationSystemTestCase
 
   test "replays their turn on the board, then puts the live board back" do
     open_game
-    before = board
+    before = page_state
+    now = supply
     click_replay
     assert_button "Stop replay"
     assert_no_selector "#{hex(0)} .hex-settlement"
+    assert_equal now + 3, supply
+    assert_selector ".player-tiles[inert]", visible: :all, count: 2
     assert_selector "#{hex(0)}.replay-hex .hex-settlement"
     assert_selector "#replay-caption", text: "built a settlement"
     assert page.evaluate_script(<<~JS), "the caption covers the map"
@@ -23,17 +26,19 @@ class TurnReplaySystemTest < ApplicationSystemTestCase
     page.save_screenshot(ENV["REPLAY_SHOTS"] + "/desk.png") if ENV["REPLAY_SHOTS"]
     assert_selector "#{hex(2)}.replay-hex .hex-settlement", wait: 10
     assert_button "Replay last turn", wait: 10
-    assert_board before
+    assert_live before
+    assert_equal now, supply
+    assert_no_selector ".player-area [inert]", visible: :all
   end
 
   test "stopping, or a move arriving, puts the live board back at once" do
     open_game
-    before = board
+    before = page_state
     click_replay
     assert_no_selector "#{hex(0)} .hex-settlement"
     click_replay
     assert_button "Replay last turn"
-    assert_board before
+    assert_live before
 
     click_replay
     assert_no_selector "#{hex(0)} .hex-settlement"
@@ -97,10 +102,15 @@ class TurnReplaySystemTest < ApplicationSystemTestCase
 
   def click_replay = page.execute_script("document.querySelector('.replay-btn').click()")
 
-  def board = page.evaluate_script("document.getElementById('board').innerHTML")
+  # The board, and the panel parts a replay stands in for (the header's clock and presence move on their own).
+  def page_state = page.evaluate_script(<<~JS)
+    [document.getElementById("board").innerHTML, ...[...document.querySelectorAll(".score-container, .player-stats, .player-tiles")].map(el => el.outerHTML)].join()
+  JS
+
+  def supply = find("#game_player_#{@game.game_players.find { |gp| gp.order == 1 }.id} .settlement-count").text.to_i
 
   # Compared in the page's own terms, not as a wall of HTML in the failure.
-  def assert_board(before) = assert(board == before, "the live board was not put back as it was")
+  def assert_live(before) = assert(page_state == before, "the live game was not put back as it was")
 
   def count_animations
     page.execute_script("window.animated = 0; const real = Element.prototype.animate; Element.prototype.animate = function (...a) { window.animated++; return real.apply(this, a) }")
