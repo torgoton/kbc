@@ -1,6 +1,11 @@
 <% my_turn = local_assigns.fetch(:my_turn, false) %>
 <% my_player = local_assigns[:my_player] %>
 <span id="my-turn-flag" data-my-turn="<%= my_turn %>" hidden></span>
+<% if my_player && TurnReplay.new(game, my_player).available? %>
+  <button type="button" class="replay-btn" data-controller="replay" data-action="replay#toggle"
+          data-replay-url-value="<%= replay_game_path(game) %>"
+          data-replay-animate-value="<%= my_player.player.animate_moves? %>">Replay last turn</button>
+<% end %>
 <% if my_turn && view.canoe_confirmation? %>
   <%= button_to "Confirm", confirm_canoe_game_path(game) %>
 <% elsif my_turn && view.canoe_reaction? %>

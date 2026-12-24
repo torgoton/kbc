@@ -331,6 +331,31 @@ ul li .hex:hover .hex-bg {
     filter: drop-shadow(0 0 3px #f0c040) drop-shadow(0 0 8px rgba(240, 192, 64, 0.8));
 }
 
+/* Replaying the last turn: the hexes of the move being shown, and what it was. */
+#board .replay-hex {
+    z-index: 10;
+    filter: drop-shadow(0 0 3px white) drop-shadow(0 0 8px white);
+}
+
+/* Stands in for the turn message, which isn't true of the board being shown; over the map it
+   would hide moves. replay_controller.js lays it over #turn-state. */
+#replay-caption {
+    position: fixed;
+    z-index: 35; /* over the phone's top bar (30), under the log panel (40) */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    line-height: 1.15;
+    text-align: center;
+    background: #0d1f0d;
+    pointer-events: none;
+}
+
+#replay-caption:empty {
+    display: none;
+}
+
 .hex.warrior-blocked {
     filter: drop-shadow(0 0 3px red) drop-shadow(0 0 8px rgba(255, 0, 0, 0.8));
 }
@@ -2286,6 +2311,12 @@ section#log-chat {
         color: #111;
         font-weight: 700;
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Quieter than End turn, which it sits above. */
+    #end-turn-area .replay-btn {
+        background-color: #0d1f0d;
+        color: var(--clr-g-text);
     }
 
     #players-area {

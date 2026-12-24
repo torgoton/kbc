@@ -4,6 +4,28 @@
 class GameBroadcaster
   SOUND_KEY_FORMAT = /\A[a-z_]+\z/
 
+  HEX_START = /<div id="(map-cell-\d+-\d+)"/
+  DIV_TAG = %r{<div\b|</div>}
+
+  # The board's hexes by id, and the rest of its HTML. A hex runs from its opening div to the div
+  # that closes it. Positions are in bytes, as StringScanner counts.
+  def self.split_hexes(html)
+    scanner = StringScanner.new(html)
+    hexes = {}
+    rest = +""
+    last = 0
+    while scanner.skip_until(HEX_START)
+      id = scanner[1]
+      start = scanner.pos - scanner.matched_size
+      depth = 1
+      depth += (scanner.matched == "</div>" ? -1 : 1) while depth.positive? && scanner.skip_until(DIV_TAG)
+      rest << html.byteslice(last...start)
+      hexes[id] = html.byteslice(start...scanner.pos)
+      last = scanner.pos
+    end
+    [ hexes, rest << html.byteslice(last..) ]
+  end
+
   def initialize(game)
     @game = game
   end
@@ -122,9 +144,6 @@ class GameBroadcaster
 
   private
 
-  HEX_START = /<div id="(map-cell-\d+-\d+)"/
-  DIV_TAG = %r{<div\b|</div>}
-
   # The whole board, or, when the last board sent is known, just the hexes whose HTML changed since.
   # What was sent is kept in the cache as digests; without them (a cold cache) the whole board goes out.
   # So it does when anything outside the hexes changed, and when `full`, which repairs a page that
@@ -134,7 +153,7 @@ class GameBroadcaster
   def board(full:)
     stream = "game_#{@game.id}"
     html = ApplicationController.render(partial: "games/board", formats: [ :html ], locals: { game: @game })
-    hexes, rest = split_hexes(html)
+    hexes, rest = self.class.split_hexes(html)
     digests = hexes.transform_values { Digest::MD5.hexdigest(it) }.merge("rest" => Digest::MD5.hexdigest(rest))
     key = "board_digests/#{@game.id}"
     sent = Rails.cache.read(key)
@@ -147,25 +166,6 @@ class GameBroadcaster
       }.join)
     end
     Rails.cache.write(key, digests, expires_in: 1.day)
-  end
-
-  # The board's hexes by id, and the rest of its HTML. A hex runs from its opening div to the div
-  # that closes it. Positions are in bytes, as StringScanner counts.
-  def split_hexes(html)
-    scanner = StringScanner.new(html)
-    hexes = {}
-    rest = +""
-    last = 0
-    while scanner.skip_until(HEX_START)
-      id = scanner[1]
-      start = scanner.pos - scanner.matched_size
-      depth = 1
-      depth += (scanner.matched == "</div>" ? -1 : 1) while depth.positive? && scanner.skip_until(DIV_TAG)
-      rest << html.byteslice(last...start)
-      hexes[id] = html.byteslice(start...scanner.pos)
-      last = scanner.pos
-    end
-    [ hexes, rest << html.byteslice(last..) ]
   end
 
   def update(stream, target, **rendering)

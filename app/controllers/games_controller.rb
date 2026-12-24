@@ -69,6 +69,12 @@ class GamesController < ApplicationController
     render :show, formats: :html, locals: { game: @game, my_player: @my_player }
   end
 
+  # What happened since my last turn, for replay_controller.js.
+  def replay
+    game = Current.user.games.find(params[:id])
+    render json: TurnReplay.new(game, game.game_players.find_by!(player: Current.user))
+  end
+
   # ACTION - do a part of a turn by a player. Either
   # 1. move a piece from the board to my supply as part of the mandatory action
   # 2. use a tile that I have to build a settlement on the board

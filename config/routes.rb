@@ -73,6 +73,7 @@ Rails.application.routes.draw do
   resources :games do
     get :preview, on: :collection
     member do
+      get :replay
       post :join
       post :decline
       post :cancel

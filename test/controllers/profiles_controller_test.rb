@@ -76,6 +76,12 @@ class ProfilesControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ false, true, "always" ], [ u.allow_invites?, u.appear_offline?, u.confirm_end_turn ]
   end
 
+  test "moves animate unless I turn it off" do
+    assert users(:chris).animate_moves?
+    patch settings_profile_url, params: { settings: { animate_moves: "0" } }, as: :turbo_stream
+    assert_not users(:chris).reload.animate_moves?
+  end
+
   test "changing appear offline updates my dot on other people's pages" do
     assert_turbo_stream_broadcasts("presence", count: 1) do
       patch settings_profile_url, params: { settings: { appear_offline: "1" } }, as: :turbo_stream
