@@ -40,6 +40,7 @@ class User < ApplicationRecord
 
   def allow_invites? = preferences["allow_invites"] != false
   def appear_offline? = preferences["appear_offline"] == true
+  def animate_moves? = preferences["animate_moves"] != false
 
   CONFIRM_END_TURN = { "never" => "Never", "unspent" => "Only with unspent tiles", "always" => "Always" }.freeze
 

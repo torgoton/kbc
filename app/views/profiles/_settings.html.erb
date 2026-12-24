@@ -1,6 +1,7 @@
 <%= form_with url: settings_profile_path, method: :patch, scope: :settings, data: save_status_data do |form| %>
   <% { allow_invites: "Allow other players to invite me",
-       appear_offline: "Appear offline" }.each do |key, label| %>
+       appear_offline: "Appear offline",
+       animate_moves: "Animate moves" }.each do |key, label| %>
     <div class="check-row">
       <%= form.check_box key, checked: user.public_send("#{key}?") %>
       <%= form.label key, label %>

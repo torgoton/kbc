@@ -1,7 +1,7 @@
 # The signed-in player's own profile. Each form saves on its own and gets a Turbo Stream back
 # that fills its status line, so the page never reloads.
 class ProfilesController < ApplicationController
-  FLAGS = %i[allow_invites appear_offline].freeze
+  FLAGS = %i[allow_invites appear_offline animate_moves].freeze
 
   rate_limit to: 10, within: 3.minutes, only: :password,
     with: -> { save_status("password", "Too many attempts. Try again later.") }

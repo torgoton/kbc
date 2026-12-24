@@ -10,6 +10,14 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     post session_url, params: { email_address: "chris@example.com", password: "password" }
   end
 
+  test "replay is JSON for a player, and not found for anyone else" do
+    get replay_game_url(games(:game2player))
+    assert_equal({ "start" => [], "steps" => [] }, response.parsed_body)
+
+    get replay_game_url(games(:paula_jules_game))
+    assert_response :not_found
+  end
+
   test "hexes adjacent to a warrior render with the warrior-blocked class" do
     game = games(:game2player)
     game.board_contents = BoardState.new.tap { |s| s.place_warrior(5, 4, 0) }
