@@ -1355,6 +1355,13 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_match "Expansions:", response.body
   end
 
+  test "open tables on the dashboard link to their preview page" do
+    presence_for(users(:paula), "dashboard")
+    tables = { "waiting" => paula_opens, "realtime" => paula_opens(realtime: true) }
+    get dashboard_url
+    tables.each { |list, game| assert_select "#dashboard-#{list}-games a[href=?]", game_path(game) }
+  end
+
   test "owner sees Cancel table, not Join" do
     game = games(:chris_waiting_game)
     get game_url(game)
