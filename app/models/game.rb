@@ -184,11 +184,26 @@ class Game < ApplicationRecord
     instantiate
   end
 
+  # An unsaved game laid out as a GameCopy snapshot will be dealt, for drawing it.
+  def self.preview_copy(copy)
+    new(boards: copy["boards"], decree: copy["decree"]).tap do |game|
+      game.instantiate
+      state = BoardState.new
+      copy["tiles"].each { |t| state.place_tile(*t.values_at("row", "col", "klass", "qty")) }
+      game.board_contents = state
+      game.board = nil # board was created before tiles were placed
+      game.instantiate
+    end
+  end
+
   # How lists and pages call this game: its number, then the name its opener gave it.
   def title = name ? "Game #{id} “#{name}”" : "Game #{id}"
 
   # What the opener chose to play (see GameSetup); nil when everything is random.
   def setup = options["setup"]
+
+  # What an ended game dealt, when this one plays it again (see GameCopy).
+  def copied = options["copy"]
 
   # What the setup's random picks come from; nil = everything in the checked expansions.
   def setup_pool = setup && setup["pool"]
@@ -486,7 +501,10 @@ class Game < ApplicationRecord
     [ setup_name_label, pool, decree_label && "Decree: #{decree_label}" ].compact.join(" · ")
   end
 
-  def setup_name_label = setup && "Setup: #{setup["name"]}"
+  def setup_name_label
+    return "Copy of Game #{copied["of"]}" if copied
+    setup && "Setup: #{setup["name"]}"
+  end
 
   # The dashboard line for a started game: what was actually drawn, not what the table chose.
   def setup_label
@@ -743,6 +761,20 @@ class Game < ApplicationRecord
   end
 
   def select_boards(options = {})
+    self.boards = copied ? copied["boards"] : draw_boards(options)
+    self.move_count += 1
+    moves.build(
+      order: move_count,
+      action: "select_boards",
+      message: "Boards selected: #{boards.inspect}",
+      payload: { "boards" => boards },
+      deliberate: false,
+      reversible: false
+    )
+    save
+  end
+
+  def draw_boards(options)
     pool = if options[:min_board] || options[:max_board]
       ((options[:min_board] || 0)..(options[:max_board] || Boards::BoardSection::SECTIONS.size - 5)).to_a
     else
@@ -756,30 +788,26 @@ class Game < ApplicationRecord
     required = Array(options[:include_boards]) + (!setup_pool && self.options["temple"] == "always" ? [ TEMPLE_BOARD_ID ] : [])
     required = [] if slots.all? # nothing left to draw: the chosen boards win
     self.boards = draw.call until required.all? { |b| boards.any? { |bid, _| bid == b } }
-    self.move_count += 1
-    moves.build(
-      order: move_count,
-      action: "select_boards",
-      message: "Boards selected: #{boards.inspect}",
-      payload: { "boards" => boards },
-      deliberate: false,
-      reversible: false
-    )
-    save
+    boards
   end
 
   # The Emperor's Choice: the decree the table chose (options["decree"]) is put in play before any
   # turn, and stays visible to everyone. Unlike `options` (what the table chose), `decree` is what
   # is in play, with whatever was placed for it.
   def select_decree
-    self.decree = nil
-    name = options["decree"]
-    if (random = RANDOM_DECREES[name])
-      name = (DECREES.keys.sample if rand(100) < random[:percent])
+    if copied
+      self.decree = copied["decree"].deep_dup
+      return unless decree
+    else
+      self.decree = nil
+      name = options["decree"]
+      if (random = RANDOM_DECREES[name])
+        name = (DECREES.keys.sample if rand(100) < random[:percent])
+      end
+      return unless DECREES.key?(name) || random # a random draw is logged even when it comes up empty
+      self.decree = { "name" => name } if name
+      decree["map"] = rand(Boards::Island::SECTIONS.size) if island?
     end
-    return unless DECREES.key?(name) || random # a random draw is logged even when it comes up empty
-    self.decree = { "name" => name } if name
-    decree["map"] = rand(Boards::Island::SECTIONS.size) if island?
     self.move_count += 1
     moves.build(
       order: move_count,
@@ -789,9 +817,9 @@ class Game < ApplicationRecord
       deliberate: false,
       reversible: false
     )
-    decree["terrain"] = remove_terrain("native_soil_terrain", "Native Soil") if native_soil?
-    decree["hex"] = place_volcano if volcano?
-    decree["hex"] = place_ferry if ferry?
+    decree["terrain"] = remove_terrain("native_soil_terrain", "Native Soil", native_soil) if native_soil?
+    decree["hex"] ||= place_volcano if volcano?
+    decree["hex"] ||= place_ferry if ferry?
     place_caves_and_log if caves?
     place_capitols_and_log if capitol?
   end
@@ -816,29 +844,33 @@ class Game < ApplicationRecord
   # Each of boards 2, 7 and 21 in play turns one of its Castles into a Capitol; with none of them,
   # one random Castle does. No Castles, no Capitol.
   def place_capitols_and_log
+    decree["hexes"] ||= draw_capitols
+    @board = nil
+    self.move_count += 1
+    moves.build(
+      order: move_count,
+      action: "place_capitols",
+      message: "Capitol placed: #{decree["hexes"].map { |r, c| "[#{r},#{c}]" }.join(", ").presence || "none"}",
+      payload: { "hexes" => decree["hexes"] },
+      deliberate: false,
+      reversible: false
+    )
+  end
+
+  def draw_capitols
     instantiate
     castles_by_board = @board.map.each_with_index.map do |section, i|
       [ section.id, section.silver_hexes.select { |h| h[:k] == "Castle" }.map { |h| overall_location(i, h[:r], h[:c]) } ]
     end
     chosen = castles_by_board.select { |id, _| CAPITOL_BOARD_IDS.include?(id) }.map { |_, castles| castles.sample }.compact
     chosen = [ castles_by_board.flat_map(&:last).sample ].compact if chosen.empty? && castles_by_board.none? { |id, _| CAPITOL_BOARD_IDS.include?(id) }
-    decree["hexes"] = chosen
-    @board = nil
-    self.move_count += 1
-    moves.build(
-      order: move_count,
-      action: "place_capitols",
-      message: "Capitol placed: #{chosen.map { |r, c| "[#{r},#{c}]" }.join(", ").presence || "none"}",
-      payload: { "hexes" => chosen },
-      deliberate: false,
-      reversible: false
-    )
+    chosen
   end
 
   CAVE_MIN_DISTANCE = 3
 
   def place_caves_and_log
-    decree["hexes"] = place_caves
+    decree["hexes"] ||= place_caves
     self.move_count += 1
     moves.build(
       order: move_count,
@@ -881,6 +913,26 @@ class Game < ApplicationRecord
 
   def populate_boards(options = {})
     state = BoardState.new
+    placements = copied ? place_copied_tiles(state) : draw_tiles(state, options)
+    self.board_contents = state
+    @board = nil # board was created before tiles were placed; reset so next instantiate is fresh
+    Rails.logger.debug("CONTENT AT START: #{self.board_contents}")
+    self.move_count = (move_count || 0) + 1
+    moves.build(
+      order: move_count,
+      action: "populate_boards",
+      message: "Tiles placed: #{placements.map { |p| "[#{p[:row]},#{p[:col]}] #{p[:klass]} x#{p[:qty]}" }.join(', ')}",
+      payload: { "tiles" => placements },
+      deliberate: false,
+      reversible: false
+    )
+  end
+
+  def place_copied_tiles(state)
+    copied["tiles"].map(&:symbolize_keys).each { |t| state.place_tile(*t.values_at(:row, :col, :klass, :qty)) }
+  end
+
+  def draw_tiles(state, options)
     instantiate
     placements = place_location_tiles(state)
     nomad_pool = Boards::Board::NOMAD_TILE_POOL.shuffle
@@ -901,18 +953,7 @@ class Game < ApplicationRecord
         placements << { row:, col:, klass:, qty: 1 }
       end
     end
-    self.board_contents = state
-    @board = nil # board was created before tiles were placed; reset so next instantiate is fresh
-    Rails.logger.debug("CONTENT AT START: #{self.board_contents}")
-    self.move_count = (move_count || 0) + 1
-    moves.build(
-      order: move_count,
-      action: "populate_boards",
-      message: "Tiles placed: #{placements.map { |p| "[#{p[:row]},#{p[:col]}] #{p[:klass]} x#{p[:qty]}" }.join(', ')}",
-      payload: { "tiles" => placements },
-      deliberate: false,
-      reversible: false
-    )
+    placements
   end
 
   def initialize_terrain_deck
@@ -932,13 +973,13 @@ class Game < ApplicationRecord
 
   # Scouts: a terrain is taken out of the deck, and the Scouts goal scores next to it.
   def remove_scouts_terrain
-    self.removed_terrain = remove_terrain("scouts_terrain", "Scouts")
+    self.removed_terrain = remove_terrain("scouts_terrain", "Scouts", copied&.fetch("removed_terrain"))
   end
 
   # Draw a random terrain still in the deck and take every card offering it (dual cards too) out
   # of the deck, so Scouts and Native Soil never take the same one. Returns the terrain.
-  def remove_terrain(action, label)
-    terrain = (DECK.chars.uniq & deck.flat_map(&:chars)).sample
+  def remove_terrain(action, label, terrain = nil)
+    terrain ||= (DECK.chars.uniq & deck.flat_map(&:chars)).sample
     deck.reject! { |card| card.include?(terrain) }
     self.move_count = (move_count || 0) + 1
     moves.build(
@@ -976,7 +1017,8 @@ class Game < ApplicationRecord
     palace_goal = board_has_palaces? ? [ "palaces" ] : []
     capitol_goal = board.silver_hexes_of("Capitol").any? ? [ "capitol" ] : []
     chosen = setup ? setup["goals"].compact : []
-    self.goals = capitol_goal + castle_goal + palace_goal + chosen + (goal_pool - chosen).sample(3 - chosen.size)
+    self.goals = copied ? copied["goals"] :
+      capitol_goal + castle_goal + palace_goal + chosen + (goal_pool - chosen).sample(3 - chosen.size)
     @board = nil
     self.move_count = (move_count || 0) + 1
     moves.build(
@@ -996,7 +1038,7 @@ class Game < ApplicationRecord
     # Chosen tasks are always played. A setup without a pool may fix the number of tasks instead.
     count = setup_pool ? crossroads_boards : setup&.fetch("tasks")&.size || crossroads_boards
     pool = setup_pool ? setup_pool["tasks"] : TASKS
-    self.tasks = chosen + (pool - chosen).sample([ count - chosen.size, 0 ].max)
+    self.tasks = copied ? Array(copied["tasks"]) : chosen + (pool - chosen).sample([ count - chosen.size, 0 ].max)
     if tasks.any?
       self.move_count = (move_count || 0) + 1
       moves.build(
