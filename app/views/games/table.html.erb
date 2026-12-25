@@ -23,6 +23,7 @@
     <p><%= @game.speed_label || "Untimed" %> · <%= @game.options_label %></p>
 
     <%= render "games/setup_preview", setup: @game.setup, table: @game %>
+    <%= render "games/copy_preview", copy: @game.copied if @game.copied %>
 
     <% if owner %>
       <p>Waiting for <%= @game.invited_user&.handle || "an opponent" %>.</p>

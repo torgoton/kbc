@@ -12,11 +12,7 @@
       <%= form.label :name, "Name (optional)" %>
       <%= form.text_field :name, maxlength: Game::NAME_LIMIT, autocomplete: "off" %>
     </div>
-    <div>
-      <label for="game_invited_user_id">Invite a player</label>
-      <%= form.select :invited_user_id,
-            [ [ "Anyone (open table)", "" ] ] + User.invitable.where.not(id: Current.user.id).order(:handle).map { |u| [ "#{'● ' if u.online?}#{u.handle} (#{rating_badge(u)})", u.id ] } %>
-    </div>
+    <%= render "games/invite_field", form: %>
     <%= render "games/speed_field", defaults:, limit_realtime: true %>
     <div><%= render "games/decree_field", defaults: %></div>
     <% if presets.any? %>

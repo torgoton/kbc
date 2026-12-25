@@ -6,6 +6,9 @@
           data-replay-url-value="<%= replay_game_path(game) %>"
           data-replay-animate-value="<%= my_player.player.animate_moves? %>">Replay last turn</button>
 <% end %>
+<% if GameCopy.from(game) %>
+  <%= button_to "Play this setup again", copy_game_path(game), method: :get %>
+<% end %>
 <% if my_turn && view.canoe_confirmation? %>
   <%= button_to "Confirm", confirm_canoe_game_path(game) %>
 <% elsif my_turn && view.canoe_reaction? %>

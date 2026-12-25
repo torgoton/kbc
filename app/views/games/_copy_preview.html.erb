@@ -1,0 +1,27 @@
+<%# What a copy of an ended game will be dealt. Locals: copy (a GameCopy snapshot). %>
+<% table = Game.preview_copy(copy) %>
+<div class="copy-preview">
+  <div class="board-preview" role="img" aria-label="Boards: <%= copy["boards"].map { |id, rotated| "#{Boards::BoardSection.label(id)}#{" (rotated)" if rotated == 1}" }.join(", ") %>">
+    <% table.board.map.each_with_index do |quadrant, index| %>
+      <%= render "games/quadrant", game: table, quadrant:, index: %>
+    <% end %>
+    <%= render "games/island", game: table %>
+  </div>
+  <h3>Goals</h3>
+  <ul>
+    <% copy["goals"].each do |goal| %>
+      <li><strong><%= goal.titleize %></strong><% if (scorer = Scoring::SCORER_CLASSES[goal]) %>: <%= scorer::DESCRIPTION %><% end %></li>
+    <% end %>
+  </ul>
+  <h3>Tasks</h3>
+  <ul>
+    <% Array(copy["tasks"]).each do |task| %>
+      <li><strong><%= task.titleize %></strong>: <%= Scoring::SCORER_CLASSES[task]::DESCRIPTION %></li>
+    <% end %>
+    <% if copy["tasks"].blank? %><li>None</li><% end %>
+  </ul>
+  <h3>Decree</h3>
+  <p><% if table.decree_info %><strong><%= table.decree_info[:label] %></strong>: <%= table.decree_info[:description] %><% else %>None<% end %></p>
+  <% if table.native_soil %><p>Native Soil: <%= Boards::Board::TERRAIN_NAMES[table.native_soil] %></p><% end %>
+  <% if copy["removed_terrain"] %><p>Scouts: <%= Boards::Board::TERRAIN_NAMES[copy["removed_terrain"]] %> cards are out of the deck</p><% end %>
+</div>

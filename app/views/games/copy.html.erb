@@ -1,0 +1,24 @@
+<% content_for :title, "KBC Play Game #{@source.id} again" %>
+<% content_for :body_class, "new-game-page" %>
+<main class="new-game">
+  <header class="ng-header">
+    <h1>Play <%= @source.title %> again</h1>
+    <%= link_to "Dashboard", dashboard_path %>
+  </header>
+  <%= form_with model: @game, url: copy_game_path(@source), method: :post, autocomplete: "off" do |form| %>
+    <% if @game.errors.any? %>
+      <div class="ng-alert" role="alert"><%= @game.errors.full_messages.to_sentence %></div>
+    <% end %>
+    <section class="ng-card ng-options" aria-label="Table">
+      <div>
+        <%= form.label :name, "Name (optional)" %>
+        <%= form.text_field :name, maxlength: Game::NAME_LIMIT, autocomplete: "off" %>
+      </div>
+      <%= render "games/invite_field", form: %>
+      <%= render "games/speed_field", defaults: @defaults, limit_realtime: true %>
+    </section>
+    <footer class="ng-bar"><%= form.submit "Open table" %></footer>
+  <% end %>
+  <p class="ng-hint">Same boards, tiles, goals, tasks and decree. Cards are reshuffled and player order is drawn again.</p>
+  <%= render "games/copy_preview", copy: GameCopy.from(@source) %>
+</main>

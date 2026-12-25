@@ -2426,6 +2426,16 @@ section#log-chat {
 .board-preview .quadrant.left { grid-column: 1; }
 .board-preview .quadrant.right { grid-column: 2; }
 
+/* In a preview the Island goes under the map; there is no room beside it. */
+.board-preview #island {
+    position: relative;
+    grid-column: 1 / -1;
+    left: auto;
+    top: auto;
+    transform: none;
+    margin: 4cqw auto 0;
+}
+
 .random-quadrant {
     position: absolute;
     translate: -50% -50%;
