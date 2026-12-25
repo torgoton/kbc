@@ -74,6 +74,8 @@ Rails.application.routes.draw do
     get :preview, on: :collection
     member do
       get :replay
+      get :copy
+      post :copy, action: :create_copy
       post :join
       post :decline
       post :cancel

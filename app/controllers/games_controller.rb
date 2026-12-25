@@ -35,27 +35,21 @@ class GamesController < ApplicationController
       @game.errors.add(:base, shortage)
       return render_new_with_errors
     end
-    if @game.realtime? && (error = realtime_create_error)
-      @game.errors.add(:base, error)
-      return render_new_with_errors
-    end
-    if (refuser = refused_invitee)
-      @game.errors.add(:base, "#{refuser.handle} isn't accepting invitations")
-      return render_new_with_errors
-    end
-    @game.add_player(Current.user)
-    respond_to do |format|
-      if @game.save
-        log_table_opened
-        Notifier.invited(@game)
-        GameBroadcaster.new(@game).dashboard
-        format.html { redirect_to dashboard_path, notice: "Game created" }
-        format.json { render :show, status: :created, location: @game }
-      else
-        format.html { render_new_with_errors }
-        format.json { render json: @game.errors, status: :unprocessable_content }
-      end
-    end
+    open_table { render_new_with_errors }
+  end
+
+  # An ended game's setup, shown before opening a table that plays it again (see GameCopy).
+  def copy
+    return table_gone unless find_copy_source
+    @game = Game.new
+    @defaults = Current.user.game_defaults
+  end
+
+  def create_copy
+    options = find_copy_source
+    return table_gone unless options
+    @game = Game.new(table_params.merge(options:))
+    open_table { render_copy_with_errors }
   end
 
   def show
@@ -431,22 +425,62 @@ class GamesController < ApplicationController
     params.permit(:id, :build_row, :build_col)
   end
 
+  # Saves and announces the new table in @game; the block re-shows the form it came from when refused.
+  def open_table
+    if @game.realtime? && (error = realtime_create_error)
+      @game.errors.add(:base, error)
+      return yield
+    end
+    if (refuser = refused_invitee)
+      @game.errors.add(:base, "#{refuser.handle} isn't accepting invitations")
+      return yield
+    end
+    @game.add_player(Current.user)
+    respond_to do |format|
+      if @game.save
+        log_table_opened
+        Notifier.invited(@game)
+        GameBroadcaster.new(@game).dashboard
+        format.html { redirect_to dashboard_path, notice: "Game created" }
+        format.json { render :show, status: :created, location: @game }
+      else
+        format.html { yield }
+        format.json { render json: @game.errors, status: :unprocessable_content }
+      end
+    end
+  end
+
+  # The options for a copy of params[:id], or nil when it can't be copied.
+  def find_copy_source
+    @source = Game.find_by(id: params[:id])
+    @source && GameCopy.options(@source)
+  end
+
+  def render_copy_with_errors
+    @defaults = Current.user.game_defaults.merge("speed" => params.dig(:game, :speed).to_s)
+    render :copy, formats: :html, status: :unprocessable_content
+  end
+
   def create_game_params
     game = params.fetch(:game, {})
-    speed = game.permit(:speed)[:speed].presence
     options = Game.sanitize_options(game.fetch(:options, {}))
     setup = submitted_setup(options["expansions"])
     # A Nomads board picked by hand draws Nomad tiles even with the expansion off.
     if setup && setup["boards"].compact.any? { |id, _| Game::NOMAD_BOARD_IDS.include?(id) }
       options["nomads_sword"] = game.dig(:options, :nomads_sword) == "1"
     end
+    table_params.merge(options: options.merge({ "setup" => setup }.compact))
+  end
+
+  def table_params
+    game = params.fetch(:game, {})
+    speed = game.permit(:speed)[:speed].presence
     {
       state: "waiting",
       name: game.permit(:name)[:name],
       realtime: speed == "realtime",
       speed: speed == "realtime" ? nil : speed,
-      invited_user_id: invitee_id(game.permit(:invited_user_id)[:invited_user_id]),
-      options: options.merge({ "setup" => setup }.compact)
+      invited_user_id: invitee_id(game.permit(:invited_user_id)[:invited_user_id])
     }
   end
 
