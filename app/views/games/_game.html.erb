@@ -32,7 +32,7 @@
     <div id="island-control"><%= render "games/island_tab", game: %></div>
     <main>
       <%= render partial: "games/scoring", locals: { game: } %>
-      <div id="board-viewport">
+      <div id="board-viewport"<%= ' data-controller="live-moves"'.html_safe if !current_user || current_user.animate_moves? %>>
         <div id="board">
           <%= render partial: "games/board", locals: { game: } %>
         </div>
