@@ -37,4 +37,18 @@ class Tiles::WarriorBlockingTest < ActiveSupport::TestCase
       assert_not klass.new(1).activatable?(board_contents: board, player_order: 0, supply: Hash.new(1))
     end
   end
+
+  test "a ship next to a warrior can move away" do
+    state = BoardState.new
+    state.place_ship(10, 9, 0)
+    state.place_warrior(10, 10, 1)
+    board = with_terrain(state, BoardStub.new("W"))
+    tile = Tiles::Location::LighthouseTile.new(1)
+
+    assert state.warrior_blocked?(10, 9)
+    assert tile.activatable?(board_contents: board, player_order: 0)
+    destinations = tile.valid_destinations(from_row: 10, from_col: 9, board_contents: board, player_order: 0)
+    assert_includes destinations, [ 10, 8 ]
+    assert_empty destinations & state.neighbors(10, 10)
+  end
 end
