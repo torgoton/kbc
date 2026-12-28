@@ -360,6 +360,11 @@ ul li .hex:hover .hex-bg {
     filter: drop-shadow(0 0 3px red) drop-shadow(0 0 8px rgba(255, 0, 0, 0.8));
 }
 
+/* The glow's filter traps the meeple popup inside its hex, under the hexes drawn after it. */
+.hex.warrior-blocked:has(.meeple-popup:not(.hidden)) {
+    z-index: 100;
+}
+
 @property --angle {
     syntax: "<angle>";
     inherits: false;
