@@ -1,5 +1,8 @@
 require "test_helper"
 
+# Own result names, or this run overwrites the unit run's in coverage/.resultset.json.
+SimpleCov.command_name "System"
+
 # Capybara's synchronize retries finders/matchers within default_max_wait_time,
 # but only for errors in driver.invalid_element_errors. A Turbo Stream broadcast
 # that swaps DOM nodes mid-read surfaces as a Selenium UnknownError ("Node with
