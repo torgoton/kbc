@@ -46,6 +46,10 @@ class Tiles::ScoutAdjacencyTest < ActiveSupport::TestCase
       extra: { [ 10, 12 ] => 1, [ 3, 3 ] => 1 })
   end
 
+  test "Fountain builds next to a scout" do
+    assert_scout_acts_like_settlement(Tiles::Location::FountainTile.new(0), Terrain.new({}, "G"))
+  end
+
   test "Tower" do
     assert_scout_acts_like_settlement(Tiles::Location::TowerTile.new(0), Terrain.new({}, "G"))
     edge = [ 0, 5 ]

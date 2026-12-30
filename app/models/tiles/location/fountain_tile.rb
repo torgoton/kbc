@@ -15,9 +15,11 @@ module Tiles
       end
 
       def valid_destinations(from_row: nil, from_col: nil, board_contents:, player_order:, hand: nil)
+        mine = board_contents.adjacency_sources_for(player_order)
         board_contents.available_cells_of(buildable_terrain).select do |r, c|
-          owners = board_contents.neighbors(r, c).filter_map { |nr, nc| board_contents.player_at(nr, nc) }
-          owners.count(player_order) == 1 && owners.all?(player_order)
+          near = board_contents.neighbors(r, c)
+          # Opponents' Scouts are gone by your turn, so their settlements are all there is to check.
+          (near & mine).one? && near.all? { |n| [ nil, player_order ].include?(board_contents.player_at(*n)) }
         end
       end
     end
